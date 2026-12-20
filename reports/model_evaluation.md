@@ -1,73 +1,102 @@
 # Model Evaluation Report — Hate Speech Detection (Decision Tree)
 
-Generated: 2026-12-20T08:03:03.875625+00:00
+Generated: 2026-12-20T19:07:18.146149+00:00
 
-## 1. Dataset and splits
+## 1. Dataset, cleaning and splits
 
 - Source: labelled Twitter dataset from the cookbook repository (Davidson et al., 2017), **24,783 tweets**.
 - Classes: `0 = Hate speech` (1,430), `1 = Offensive language` (19,190), `2 = Neither` (4,163).
-- Rows removed after cleaning (empty text): **3** → **24,780** rows used.
-- Stratified split (random seed 42): **train 16,850 / validation 2,974 / test 4,956**.
-- Feature extraction: `CountVectorizer` → **17,429** tokens.
+- Rows removed after cleaning (empty text): **5** → **24,778** cleaned rows.
+- Duplicate cleaned texts removed **before splitting**: **972**
+  (`keep="first"`; 42 duplicate groups had conflicting labels).
+  Remaining rows used: **23,806**. Deduplication prevents retweets/duplicates leaking across splits.
+- Stratified split (random seed 42, 80/20): **train 19,044 / test 4,762**.
+  The test split is only used for the final evaluation below.
+- Feature extraction: `CountVectorizer` → **17,282** unigram tokens.
+  We also benchmarked TF-IDF unigrams+bigrams with the same cost-complexity pruning; it was
+  within noise / slightly below `CountVectorizer` (5-fold CV macro F1 0.7516 vs 0.7541), so we
+  kept the cookbook's simpler `CountVectorizer` and its unigram decision-path explanations.
 
-## 2. Model
+## 2. Model and cross-validated tuning
 
 - Algorithm: `DecisionTreeClassifier` (supervised learning) — as specified in the cookbook project.
-- Selected hyper-parameters (chosen on the validation split, macro-F1 first):
-  `{'criterion': 'gini', 'class_weight': {0: 3, 1: 1, 2: 1.5}, 'min_samples_leaf': 5}`
-- Tree size: **1,024 leaves**, depth **214**.
+- Tuning: `GridSearchCV` over **18 candidates** with **5-fold StratifiedKFold**
+  on the training split only (90 fits). Selection metric: macro F1.
+- Selected hyper-parameters: `{'criterion': 'gini', 'ccp_alpha': 0.0005, 'min_samples_leaf': 3, 'class_weight': {0: 3, 1: 1, 2: 1.5}}`
+- Cross-validation of the selected configuration: macro F1 **0.7427 ± 0.0100**,
+  accuracy 0.8920 ± 0.0041,
+  hate-speech recall 0.4637.
+- Tree size: **65 leaves**, depth **57** (cost-complexity pruning
+  `ccp_alpha` replaces the earlier fully grown tree of 1,024 leaves and depth 214).
 
-### Top validation candidates (34 evaluated)
+### Top cross-validation candidates
 
-| Parameters | Val macro F1 | Val accuracy | Val hate recall |
+| Parameters | CV macro F1 (mean ± std) | CV accuracy | CV hate recall |
 |---|---|---|---|
-| `{'criterion': 'gini', 'class_weight': {0: 3, 1: 1, 2: 1.5}, 'min_samples_leaf': 5}` | 0.7493 | 0.8867 | 0.5465 |
-| `{'criterion': 'entropy', 'class_weight': {0: 3, 1: 1, 2: 2}, 'min_samples_leaf': 5}` | 0.7474 | 0.8850 | 0.5407 |
-| `{'criterion': 'gini', 'class_weight': {0: 3, 1: 1, 2: 2}, 'min_samples_leaf': 5}` | 0.7454 | 0.8847 | 0.5349 |
-| `{'criterion': 'entropy', 'class_weight': {0: 3, 1: 1, 2: 1.5}, 'min_samples_leaf': 5}` | 0.7443 | 0.8830 | 0.5407 |
-| `{'criterion': 'entropy', 'class_weight': {0: 3, 1: 1, 2: 2}, 'min_samples_leaf': 1}` | 0.7345 | 0.8840 | 0.4709 |
+| `ccp_alpha=0.0005`, `min_samples_leaf=3`, `class_weight={0: 3, 1: 1, 2: 1.5}` | 0.7427 ± 0.0100 | 0.8920 | 0.4637 |
+| `ccp_alpha=0.0005`, `min_samples_leaf=5`, `class_weight={0: 3, 1: 1, 2: 1.5}` | 0.7410 ± 0.0098 | 0.8921 | 0.4527 |
+| `ccp_alpha=0.0005`, `min_samples_leaf=10`, `class_weight={0: 3, 1: 1, 2: 1.5}` | 0.7364 ± 0.0088 | 0.8911 | 0.4353 |
+| `ccp_alpha=0.001`, `min_samples_leaf=3`, `class_weight={0: 3, 1: 1, 2: 1.5}` | 0.7360 ± 0.0091 | 0.8908 | 0.4261 |
+| `ccp_alpha=0.001`, `min_samples_leaf=5`, `class_weight={0: 3, 1: 1, 2: 1.5}` | 0.7360 ± 0.0091 | 0.8908 | 0.4261 |
 
 ## 3. Held-out test results
 
 | Metric | Value |
 |---|---|
-| Accuracy | 0.8941 |
-| Macro F1 | 0.7514 |
-| Weighted F1 | 0.8994 |
-| Hate-speech recall | 0.5000 |
+| Accuracy | 0.8975 |
+| Macro F1 | 0.7604 |
+| Weighted F1 | 0.8997 |
+| Hate-speech recall | 0.5018 |
 
 | Class | Precision | Recall | F1 | Support |
 |---|---|---|---|---|
-| Hate speech | 0.373 | 0.500 | 0.427 | 286 |
-| Offensive language | 0.958 | 0.916 | 0.936 | 3,838 |
-| Neither | 0.857 | 0.927 | 0.890 | 832 |
+| Hate speech | 0.458 | 0.502 | 0.479 | 273 |
+| Offensive language | 0.958 | 0.921 | 0.939 | 3,680 |
+| Neither | 0.809 | 0.926 | 0.863 | 809 |
 
 Confusion matrix (rows = true, columns = predicted, order: Hate speech, Offensive language, Neither):
 
 ```
                     precision    recall  f1-score   support
 
-       Hate speech     0.3734    0.5000    0.4275       286
-Offensive language     0.9575    0.9164    0.9365      3838
-           Neither     0.8567    0.9267    0.8903       832
+       Hate speech     0.4582    0.5018    0.4790       273
+Offensive language     0.9579    0.9207    0.9389      3680
+           Neither     0.8089    0.9258    0.8634       809
 
-          accuracy                         0.8941      4956
-         macro avg     0.7292    0.7810    0.7514      4956
-      weighted avg     0.9069    0.8941    0.8994      4956
+          accuracy                         0.8975      4762
+         macro avg     0.7416    0.7828    0.7604      4762
+      weighted avg     0.9039    0.8975    0.8997      4762
 
 ```
 
 ![Confusion matrix](confusion_matrix.png)
 
-## 4. Comparison with baselines (context only — deployed model is the Decision Tree)
+## 4. Data-derived sensitivity thresholds
+
+The app's sensitivity presets are computed from **out-of-fold** hate-speech probabilities on the
+training split (not hand-picked). Out-of-fold precision/recall at each preset:
+
+| Preset | Threshold | OOF precision | OOF recall | How it was chosen |
+|---|---|---|---|---|
+| low | 0.67 | 0.450 | 0.311 | Low sensitivity: highest threshold that still catches >=30% of hate speech on out-of-fold validation predictions. |
+| balanced | 0.52 | 0.421 | 0.428 | Balanced: threshold that maximises hate-speech F1 on out-of-fold predictions. |
+| high | 0.18 | 0.223 | 0.648 | High sensitivity: highest threshold that still catches >=65% of hate speech on out-of-fold validation predictions. |
+
+![Threshold trade-off](threshold_tradeoff.png)
+
+> These numbers describe the hate-speech class only; the app applies the chosen threshold to every
+> monitored category. A lower threshold catches more hate speech but sends more false alarms to
+> human review.
+
+## 5. Comparison with baselines (context only — deployed model is the Decision Tree)
 
 | Model | Accuracy | Macro F1 | Weighted F1 | Hate-speech recall |
 |---|---|---|---|---|
-| Decision Tree (ours) | 0.8941 | 0.7514 | 0.8994 | 0.5000 |
-| Dummy (majority) | 0.7744 | 0.2910 | 0.6760 | 0.0000 |
-| Logistic Regression | 0.8682 | 0.7316 | 0.8816 | 0.5734 |
-| Linear SVM | 0.8820 | 0.7200 | 0.8851 | 0.4126 |
-| Complement NB | 0.8723 | 0.6632 | 0.8653 | 0.2203 |
+| Decision Tree (ours) | 0.8975 | 0.7604 | 0.8997 | 0.5018 |
+| Dummy (majority) | 0.7728 | 0.2906 | 0.6737 | 0.0000 |
+| Logistic Regression | 0.8633 | 0.7241 | 0.8747 | 0.5568 |
+| Linear SVM | 0.8772 | 0.7213 | 0.8803 | 0.4469 |
+| Complement NB | 0.8744 | 0.6678 | 0.8675 | 0.2234 |
 
 ![Model comparison](model_comparison.png)
 
@@ -75,10 +104,10 @@ Offensive language     0.9575    0.9164    0.9365      3838
 > model that always predicts that class gets high accuracy but never detects hate speech.
 > We therefore tune and report **macro F1** and **hate-speech recall** alongside accuracy.
 
-## 5. Interpretation and limitations
+## 6. Interpretation and limitations
 
-- The dataset is heavily imbalanced, so the Decision Tree uses class weights and
-  `min_samples_leaf=5` to trade a little accuracy for much better hate-speech recall.
+- The dataset is heavily imbalanced, so the Decision Tree uses class weights, a minimum leaf
+  size and cost-complexity pruning to trade a little accuracy for better hate-speech recall.
 - Offensive-language detection is strong (F1 ≈ 0.94); hate speech is
   the hardest class because it is rare and linguistically diverse.
 - The model learns from keywords/tokens, so it can miss implicit or sarcastic hate speech and
@@ -87,7 +116,7 @@ Offensive language     0.9575    0.9164    0.9365      3838
 - Dataset labels come from crowd-workers on US Twitter data from 2017; they may not reflect
   local languages, slang or contexts. See `docs/MODEL_CARD.md` and `docs/DATA_CARD.md`.
 
-## 6. Figures
+## 7. Figures
 
 ![Class distribution](class_distribution.png)
 

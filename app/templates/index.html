@@ -4,6 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>SafeSpeak · Hate Speech Detection Prototype</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%236c5ce7'/%3E%3Ctext x='32' y='43' font-size='28' font-family='Arial' font-weight='700' text-anchor='middle' fill='white'%3ESS%3C/text%3E%3C/svg%3E">
   <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
 </head>
 <body>
@@ -280,12 +281,16 @@
             <h2>Sensitivity &amp; categories</h2>
             <p class="muted small">A post is flagged when the predicted probability of a monitored category is at or above your threshold. Lower threshold = more sensitive (more alerts, more false positives).</p>
             <div class="preset-row" id="preset-row">
-              <button class="preset-btn" data-preset="low" data-threshold="0.7">Low sensitivity <span>0.70</span></button>
-              <button class="preset-btn" data-preset="balanced" data-threshold="0.5">Balanced <span>0.50</span></button>
-              <button class="preset-btn" data-preset="high" data-threshold="0.3">High sensitivity <span>0.30</span></button>
+              {% set preset_labels = {"low": "Low sensitivity", "balanced": "Balanced", "high": "High sensitivity"} %}
+              {% for key in ["low", "balanced", "high"] %}
+              <button class="preset-btn" data-preset="{{ key }}" data-threshold="{{ '%.2f'|format(presets[key]) }}">{{ preset_labels[key] }} <span>{{ '%.2f'|format(presets[key]) }}</span></button>
+              {% endfor %}
             </div>
-            <label class="range-label">Alert threshold: <strong id="threshold-display">0.50</strong></label>
-            <input type="range" id="threshold-input" min="0.05" max="0.95" step="0.05" value="0.50">
+            {% if threshold_summary %}
+            <p class="muted small" id="threshold-summary"><strong>Data-derived presets</strong> (out-of-fold hate-speech probabilities): {{ threshold_summary }}.</p>
+            {% endif %}
+            <label class="range-label">Alert threshold: <strong id="threshold-display">{{ '%.2f'|format(presets['balanced']) }}</strong></label>
+            <input type="range" id="threshold-input" min="0.05" max="0.95" step="0.01" value="{{ '%.2f'|format(presets['balanced']) }}">
             <div class="form">
               <label class="checkbox"><input type="checkbox" id="setting-hate" checked> Monitor <strong>Hate speech</strong> (high severity)</label>
               <label class="checkbox"><input type="checkbox" id="setting-offensive" checked> Monitor <strong>Offensive language</strong> (medium severity)</label>
@@ -298,7 +303,7 @@
           <div class="card">
             <h2>How preferences work</h2>
             <ul class="bullets">
-              <li><strong>Threshold</strong> — probabilities come from the Decision Tree's leaf class distribution. A high threshold (0.70) only flags very confident predictions; a low threshold (0.30) catches more borderline cases.</li>
+              <li><strong>Threshold</strong> — the presets are computed from out-of-fold hate-speech probabilities (on the training split, never the test set), not hand-picked. High sensitivity (lower threshold) catches more hate speech at the cost of more false alarms; low sensitivity raises precision but misses more borderline cases.</li>
               <li><strong>Categories</strong> — turn off “Offensive language” if you only want to see hate speech alerts, or turn off both to use the analyser as a pure classifier without alerts.</li>
               <li><strong>Blur</strong> — hides flagged text in the live feed and lists so users are not exposed to harmful content unexpectedly.</li>
               <li><strong>Sound</strong> — plays a short tone when a new alert is raised (if your browser allows audio).</li>

@@ -17,11 +17,11 @@ from pathlib import Path
 
 import pandas as pd
 
-from model_utils import DEFAULT_SETTINGS, HateSpeechDetector, summarize_result
+from model_utils import HateSpeechDetector, summarize_result
 
 
-def build_settings(args) -> dict:
-    settings = dict(DEFAULT_SETTINGS)
+def build_settings(args, defaults: dict | None = None) -> dict:
+    settings = dict(defaults or {})
     if args.threshold is not None:
         settings["threshold"] = args.threshold
     if args.no_hate:
@@ -32,6 +32,7 @@ def build_settings(args) -> dict:
 
 
 def main(argv: list[str] | None = None) -> int:
+    detector = HateSpeechDetector()
     parser = argparse.ArgumentParser(description="Detect hate speech / offensive language in text.")
     parser.add_argument("text", nargs="?", help="Text to analyse")
     parser.add_argument("--file", type=Path, help="CSV file of texts to analyse in batch")
@@ -39,13 +40,16 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--limit", type=int, default=None, help="Maximum rows for --file")
     parser.add_argument("--output", type=Path, help="Write JSON results to this path")
     parser.add_argument("--json", action="store_true", help="Print results as JSON")
-    parser.add_argument("--threshold", type=float, default=None, help="Alert threshold 0-1 (default 0.5)")
+    default_threshold = detector.default_settings["threshold"]
+    parser.add_argument(
+        "--threshold", type=float, default=None,
+        help=f"Alert threshold 0-1 (default {default_threshold:.2f}, the data-derived balanced preset)",
+    )
     parser.add_argument("--no-hate", action="store_true", help="Do not flag hate speech")
     parser.add_argument("--no-offensive", action="store_true", help="Do not flag offensive language")
     args = parser.parse_args(argv)
 
-    settings = build_settings(args)
-    detector = HateSpeechDetector()
+    settings = build_settings(args, detector.default_settings)
 
     if args.file:
         df = pd.read_csv(args.file)

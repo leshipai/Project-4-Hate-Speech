@@ -24,11 +24,12 @@ without silencing free expression or handing decisions to a machine."
 **Visual:** Screenshot of dashboard analyser; animation of pipeline:
 tweet → clean text → word counts → Decision Tree → label + confidence → alert.
 **Voiceover:**
-"Our solution has two parts. First, a supervised machine learning model: we cleaned 24,780
-labelled tweets, converted them into word counts with a CountVectorizer, and trained a Decision
-Tree classifier to distinguish hate speech, offensive language and neutral text. We tuned it on
-a validation set and tested it on 4,956 unseen tweets: 89.4% accuracy, 0.75 macro-F1, and it
-outperforms several baseline models. Second, a web tool that turns predictions into action."
+"Our solution has two parts. First, a supervised machine learning model: we cleaned 24,778
+labelled tweets, removed 972 retweets and duplicates so the same post never appears in both
+training and testing, converted the text into word counts with a CountVectorizer, and tuned a
+Decision Tree classifier with five-fold cross-validation and cost-complexity pruning. We tested
+it once on 4,762 unseen tweets: 89.8% accuracy, 0.76 macro-F1, and it beats several baseline
+models. Second, a web tool that turns predictions into action."
 
 ### 1:10–1:45 — Live demo
 **Visual:** Screen recording: paste a message → result with confidence bars and decision-path
@@ -39,17 +40,18 @@ confidence for all three categories, and the words that influenced the Decision 
 In Live Monitor, posts stream in and flagged content is blurred until revealed — a high-severity
 alert fires and appears in the Alerts tab. A human reviewer checks each flagged post, marks
 whether the AI was right, and chooses an action: no action, warn, remove or escalate.
-Users can adjust sensitivity, give feedback, learn how to report abuse safely, and export an
-advocacy report with evidence."
+Users can adjust sensitivity from presets computed on validation data, give feedback, learn how
+to report abuse safely, and export an advocacy report with evidence."
 
 ### 1:45–2:10 — Testing, iteration & what surprised us
 **Visual:** Confusion matrix and feedback screenshots; short clip of a tester using the tool.
 **Voiceover:**
-"We tested every feature with automated tests and a browser walkthrough. The biggest surprise
+"We tested every feature with 43 automated tests and a browser walkthrough. The biggest surprise
 was that our model missed 14 of 15 polite, indirect hate sentences we wrote — showing how much
 AI depends on its training data. So we added a human review step, blurred harmful content by
-default, showed explanations, and made sensitivity adjustable. We also found and fixed label
-bugs in the original reference notebook."
+default, showed explanations, derived the sensitivity presets from validation data, and made
+the loader repair a missing model automatically. We also found and fixed label bugs in the
+original reference notebook."
 
 ### 2:10–2:30 — Ethics & responsibility
 **Visual:** Icons/text: Human-in-the-loop · Privacy · Bias awareness · SDG 3.

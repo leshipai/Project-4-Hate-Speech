@@ -23,7 +23,7 @@ mental health and well-being).
 |---|---|
 | **Do no harm** | Content warning; flagged text blurred by default; curated demo feed; educational disclaimer on every page; tool presented as decision support, never as an autonomous judge. |
 | **Human oversight** | Every flagged post enters a Review Queue; reviewer records verdict (correct/incorrect) and action (no action / warn / remove / escalate). No automatic punishment. |
-| **Transparency** | Documentation of data, model, metrics and bugs fixed; prediction probabilities and decision-path words shown; clear "simulation" notice for the live feed. |
+| **Transparency** | Documentation of data, model, metrics and bugs fixed; deduplication and full preprocessing disclosed; prediction probabilities and decision-path words shown; thresholds derived from validation folds rather than hand-picked; clear "simulation" notice for the live feed. |
 | **Privacy & data minimisation** | No live social media connection; no personal accounts; texts stored only in a local SQLite file; export is user-initiated. |
 | **Fairness & bias awareness** | Model card documents known biases of the Davidson et al. dataset (dialect and reclaimed-language false positives); metrics reported per class, not just accuracy; future scope includes fairness evaluation and local-language data. |
 | **Accountability** | Alerts, reviews, feedback and reports are logged with timestamps; decisions have a named action type and optional note; feedback agreement rate is tracked. |
@@ -34,8 +34,8 @@ mental health and well-being).
 
 | Risk | Mitigation |
 |---|---|
-| False positives wrongly flagging jokes, reclaimed language or discussion of hate speech | Human review; reviewer "incorrect" feedback; sensitivity presets; disclaimer; documented low precision (0.37) for hate speech. |
-| False negatives letting abuse slip through | High-sensitivity preset; monitoring dashboard; education on reporting; future contextual models. |
+| False positives wrongly flagging jokes, reclaimed language or discussion of hate speech | Human review; reviewer "incorrect" feedback; data-derived sensitivity presets (0.67 / 0.52 / 0.18); disclaimer; documented low precision (0.46) for hate speech. |
+| False negatives letting abuse slip through | High-sensitivity preset (0.18); monitoring dashboard; education on reporting; documented catch-all Neither leaf for unseen wording; future contextual models. |
 | Exposure to harmful content | Blur-by-default; reveal-on-demand; content note in documentation. |
 | Bias against dialects or minorities | Explicit disclosure in model card; per-class metrics; future fairness audit; avoid deployment on real users without re-validation. |
 | Over-reliance on AI | Learn tab "Know the limits"; human-in-the-loop design; educational framing. |

@@ -9,13 +9,22 @@ on:
 jobs:
   test:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.12", "3.13"]
+    env:
+      HATESPEECH_CV_JOBS: "2"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
-          python-version: "3.12"
+          python-version: ${{ matrix.python-version }}
           cache: pip
-      - name: Install dependencies
+      - name: Install pinned dependencies
         run: pip install -r requirements.txt
+      - name: Train model from source (tests must not rely on the committed binary)
+        run: python src/train_model.py
       - name: Run test suite
         run: python -m pytest tests -v

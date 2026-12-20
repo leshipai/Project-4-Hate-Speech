@@ -33,7 +33,7 @@ APP_DIR = Path(__file__).resolve().parent
 PROJECT_ROOT = APP_DIR.parent
 sys.path.insert(0, str(PROJECT_ROOT / "src"))
 
-from model_utils import DEFAULT_SETTINGS, HateSpeechDetector  # noqa: E402
+from model_utils import HateSpeechDetector  # noqa: E402
 
 DEFAULT_DB_PATH = APP_DIR / "data" / "app.db"
 LIVE_FEED_PATH = APP_DIR / "data" / "live_feed.json"
@@ -54,11 +54,13 @@ RESOURCES = [
         "title": "How this AI works",
         "icon": "cpu",
         "body": (
-            "Tweets are cleaned (links, mentions and punctuation removed) and converted into "
-            "word counts with a CountVectorizer. A supervised Decision Tree classifier, trained "
-            "on 24,000+ labelled tweets, learns token patterns for three classes: hate speech, "
-            "offensive language and neither. The tree's decision path also shows which words "
-            "influenced each prediction."
+            "Tweets are cleaned (links, mentions, punctuation and filler words removed, "
+            "contractions expanded so negations survive, simple obfuscation normalised) and "
+            "converted into word counts with a CountVectorizer. Duplicate retweets are removed "
+            "before splitting. A supervised Decision Tree classifier, trained on 23,806 unique "
+            "labelled tweets, learns token patterns for three classes: hate speech, offensive "
+            "language and neither. The tree's decision path also shows which words influenced "
+            "each prediction."
         ),
         "link": None,
     },
@@ -204,7 +206,7 @@ def create_app(
         if row is None:
             conn.execute(
                 "INSERT INTO settings (key, value) VALUES ('preferences', ?)",
-                (json.dumps(DEFAULT_SETTINGS),),
+                (json.dumps(detector.default_settings),),
             )
         conn.commit()
         conn.close()
@@ -212,20 +214,22 @@ def create_app(
     init_db()
 
     def load_settings() -> dict:
+        base = detector.default_settings
         row = get_db().execute("SELECT value FROM settings WHERE key = 'preferences'").fetchone()
         stored = json.loads(row["value"]) if row else {}
-        settings = {**DEFAULT_SETTINGS, **stored}
+        settings = {**base, **stored}
         # Clamp / type-normalise.
-        settings["threshold"] = min(max(float(settings.get("threshold", 0.5)), 0.05), 0.95)
+        settings["threshold"] = min(max(float(settings.get("threshold", base["threshold"])), 0.05), 0.95)
         for key in ("monitor_hate", "monitor_offensive", "blur_flagged", "alert_sound"):
-            settings[key] = bool(settings.get(key, DEFAULT_SETTINGS[key]))
+            settings[key] = bool(settings.get(key, base[key]))
         return settings
 
     def save_settings(new_settings: dict) -> dict:
+        base = detector.default_settings
         merged = {**load_settings(), **new_settings}
-        merged["threshold"] = min(max(float(merged.get("threshold", 0.5)), 0.05), 0.95)
+        merged["threshold"] = min(max(float(merged.get("threshold", base["threshold"])), 0.05), 0.95)
         for key in ("monitor_hate", "monitor_offensive", "blur_flagged", "alert_sound"):
-            merged[key] = bool(merged.get(key, DEFAULT_SETTINGS[key]))
+            merged[key] = bool(merged.get(key, base[key]))
         get_db().execute(
             "INSERT INTO settings (key, value) VALUES ('preferences', ?) "
             "ON CONFLICT(key) DO UPDATE SET value = excluded.value",
@@ -297,7 +301,11 @@ def create_app(
     # ------------------------------------------------------------------
     @app.get("/")
     def index():
-        return render_template("index.html")
+        return render_template(
+            "index.html",
+            presets=detector.presets,
+            threshold_summary=detector.threshold_summary(),
+        )
 
     @app.get("/api/health")
     def health():
@@ -548,7 +556,7 @@ def create_app(
     # ------------------------------------------------------------------
     @app.get("/api/settings")
     def get_settings():
-        return jsonify(load_settings())
+        return jsonify({**load_settings(), "presets": detector.presets})
 
     @app.post("/api/settings")
     def update_settings():
@@ -565,7 +573,7 @@ def create_app(
                 return jsonify({"error": "threshold must be a number."}), 400
             if not 0.05 <= updates["threshold"] <= 0.95:
                 return jsonify({"error": "threshold must be between 0.05 and 0.95."}), 400
-        return jsonify(save_settings(updates))
+        return jsonify({**save_settings(updates), "presets": detector.presets})
 
     # ------------------------------------------------------------------
     # Stats

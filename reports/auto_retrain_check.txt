@@ -1,0 +1,39 @@
+[model] Could not load model artifact /home/leshipai/Documents/Default Project/hate-speech-detection/models/hate_speech_model.joblib: No module named 'orrupt-not-a-jobli' Retraining once with `train_model.py` (this can take a few minutes) ...
+1) Loading and cleaning dataset ...
+   Raw rows: 24,783 | Cleaned rows kept: 24,778 -> /home/leshipai/Documents/Default Project/hate-speech-detection/data/processed/cleaned_dataset.csv
+   Duplicate cleaned texts removed: 972 (rows in conflicting-label duplicate groups: 42) -> 23,806 rows used
+   Splits: {'train': 19044, 'test': 4762}
+2) Tuning DecisionTreeClassifier with 5-fold CV over 18 candidates (90 fits, 2 worker(s)) ...
+   Best params: {'criterion': 'gini', 'ccp_alpha': 0.0005, 'min_samples_leaf': 3, 'class_weight': {0: 3, 1: 1, 2: 1.5}} | CV macro F1 = 0.7427 ± 0.0100
+   top: ccp=0.0005 leaf=3 cw={0: 3, 1: 1, 2: 1.5} -> 0.7427 ± 0.0100
+   top: ccp=0.0005 leaf=5 cw={0: 3, 1: 1, 2: 1.5} -> 0.7410 ± 0.0098
+   top: ccp=0.0005 leaf=10 cw={0: 3, 1: 1, 2: 1.5} -> 0.7364 ± 0.0088
+   Vocabulary: 17,282 tokens | tree leaves: 65 | depth: 57
+3) Evaluating on the held-out test set ...
+   Test accuracy: 0.8975 | macro F1: 0.7604 | hate-speech recall: 0.5018
+                    precision    recall  f1-score   support
+
+       Hate speech     0.4582    0.5018    0.4790       273
+Offensive language     0.9579    0.9207    0.9389      3680
+           Neither     0.8089    0.9258    0.8634       809
+
+          accuracy                         0.8975      4762
+         macro avg     0.7416    0.7828    0.7604      4762
+      weighted avg     0.9039    0.8975    0.8997      4762
+
+4) Deriving sensitivity thresholds from out-of-fold probabilities ...
+   low     : threshold=0.67 OOF precision=0.450 recall=0.311
+   balanced: threshold=0.52 OOF precision=0.421 recall=0.428
+   high    : threshold=0.18 OOF precision=0.223 recall=0.648
+5) Evaluating baseline models for comparison ...
+   Dummy (majority): acc=0.7728 macroF1=0.2906 hate_recall=0.0
+   Logistic Regression: acc=0.8633 macroF1=0.7241 hate_recall=0.5568
+   Linear SVM: acc=0.8772 macroF1=0.7213 hate_recall=0.4469
+   Complement NB: acc=0.8744 macroF1=0.6678 hate_recall=0.2234
+6) Saving model artifact, metrics, charts and report ...
+Done in 238.6s
+   Model artifact : /home/leshipai/Documents/Default Project/hate-speech-detection/models/hate_speech_model.joblib
+   Metrics JSON   : /home/leshipai/Documents/Default Project/hate-speech-detection/models/metrics.json
+   Evaluation md  : /home/leshipai/Documents/Default Project/hate-speech-detection/reports/model_evaluation.md
+AUTO-RETRAIN OK in 247s presets={'low': 0.67, 'balanced': 0.52, 'high': 0.18} default=0.52
+probe: Hate speech True ['kill']

@@ -71,18 +71,24 @@ are unsure how to classify or escalate harmful posts.
 ### 5. AI Used
 - **Machine learning — supervised learning:** `DecisionTreeClassifier` (scikit-learn) for
   three-class text classification, as specified in the cookbook.
-- **Feature extraction:** `CountVectorizer` bag-of-words (17,429 unigram tokens).
+- **Feature extraction:** `CountVectorizer` bag-of-words (17,282 unigram tokens).
 - **Explainability:** tokens on the Decision Tree decision path are shown as signals.
-- **Rule layer around the model:** user-defined threshold and category preferences convert
-  probabilities into alerts; a human-in-the-loop review workflow handles decisions.
+- **Pruning & tuning:** cost-complexity pruning (`ccp_alpha=0.0005`) and 5-fold cross-validated
+  grid search on the training split keep the tree compact (65 leaves, depth 57).
+- **Rule layer around the model:** data-derived sensitivity presets (low 0.67 / balanced 0.52 /
+  high 0.18) stored in model metadata, plus user category preferences, convert probabilities
+  into alerts; a human-in-the-loop review workflow handles decisions.
 
 ### 6. Data Used
 - **Labelled dataset:** `twitter_data.csv` (Davidson et al., 2017) from the cookbook GitHub
   repository — 24,783 tweets labelled hate speech (1,430), offensive language (19,190) or
   neither (4,163).
 - **Preprocessing:** HTML decoding, URL/mention/retweet/punctuation/number removal, lowercase,
-  stop-word removal keeping negations → 24,780 rows.
-- **Split:** stratified train 16,850 / validation 2,974 / test 4,956.
+  stop-word removal keeping negations, contraction expansion before punctuation stripping,
+  leetspeak decoding and repeated-letter normalisation → 24,778 rows with non-empty text.
+- **Deduplication:** 972 duplicate cleaned texts removed before splitting (42 conflicting-label
+  groups) → 23,806 unique rows.
+- **Split:** stratified 80/20: train 19,044 / test 4,762; 5-fold CV on the training split only.
 - **Simulated feed:** 12 curated posts in `app/data/live_feed.json` for the Live Monitor demo.
 - Full details: [Data Card](DATA_CARD.md).
 
@@ -248,7 +254,9 @@ Screenshots: `docs/screenshots/01_dashboard_analysis.png` … `07_settings.png`.
   local-only storage in the prototype, no live account access.
 - **Representativeness:** large for English Twitter (2017), but imbalanced (77% offensive) and
   not representative of Indian languages or current slang — documented as a limitation.
-- **Cleaning:** see `src/preprocess.py`; negations preserved; 3 empty rows dropped.
+- **Cleaning:** see `src/preprocess.py`; contractions are expanded before punctuation removal,
+  negations are kept, leetspeak/repeats are normalised, 5 empty rows are dropped, and 972
+  duplicate cleaned texts are removed before splitting.
 - **Reference notebook fixes:** corrected class-2 → "Neither" mapping (reference mapped 4,163
   neutral tweets to a bogus class `0`) and corrected prediction label interpretation.
 - Full details: [Data Card](DATA_CARD.md).
@@ -259,27 +267,37 @@ Screenshots: `docs/screenshots/01_dashboard_analysis.png` … `07_settings.png`.
 DecisionTreeClassifier), matplotlib, joblib, Flask, SQLite, vanilla HTML/CSS/JS.
 
 **Model build (`src/train_model.py`):**
-- Tuned 34 Decision Tree candidates on the validation split.
-- Best: `criterion='gini'`, `min_samples_leaf=5`, `class_weight={0: 3, 1: 1, 2: 1.5}`.
-- Refit on train+validation; evaluated once on test.
+- Cleaned data (24,778 rows) deduplicated before splitting → 23,806 unique rows; stratified
+  80/20 split → train 19,044 / test 4,762.
+- Tuned 18 Decision Tree candidates with 5-fold `GridSearchCV` on the training split only
+  (90 fits, selection metric macro F1); test set untouched during tuning.
+- Best: `criterion='gini'`, `ccp_alpha=0.0005` (cost-complexity pruning),
+  `min_samples_leaf=3`, `class_weight={0: 3, 1: 1, 2: 1.5}` → 65 leaves, depth 57.
+- Cross-validation of selected configuration: macro F1 **0.7427 ± 0.0100**, accuracy
+  0.8920 ± 0.0041, hate-speech recall 0.4637.
+- Refit on the full training split; evaluated once on the untouched test set.
+- TF-IDF unigrams+bigrams with the same pruning was tested and did not beat `CountVectorizer`
+  (CV macro F1 0.7516 vs 0.7541), so the simpler cookbook vectorizer was kept.
+- Sensitivity presets derived from out-of-fold hate-speech probabilities: low 0.67 / balanced
+  0.52 / high 0.18, stored in the artifact metadata.
 
-**Results (held-out test set, 4,956 tweets):**
+**Results (held-out test set, 4,762 tweets):**
 
 | Metric | Value |
 |---|---|
-| Accuracy | 0.8941 |
-| Macro F1 | 0.7514 |
-| Weighted F1 | 0.8994 |
-| Hate-speech recall | 0.5000 |
+| Accuracy | 0.8975 |
+| Macro F1 | 0.7604 |
+| Weighted F1 | 0.8997 |
+| Hate-speech recall | 0.5018 |
 
 | Class | Precision | Recall | F1 | Support |
 |---|---|---|---|---|
-| Hate speech | 0.373 | 0.500 | 0.427 | 286 |
-| Offensive language | 0.958 | 0.916 | 0.936 | 3,838 |
-| Neither | 0.857 | 0.927 | 0.890 | 832 |
+| Hate speech | 0.458 | 0.502 | 0.479 | 273 |
+| Offensive language | 0.958 | 0.921 | 0.939 | 3,680 |
+| Neither | 0.809 | 0.926 | 0.863 | 809 |
 
-Baseline comparison (same split): Decision Tree macro F1 **0.7514** vs Logistic Regression
-0.7316, Linear SVM 0.7200, Complement NB 0.6632, Dummy 0.2910. Full report with confusion
+Baseline comparison (same split): Decision Tree macro F1 **0.7604** vs Logistic Regression
+0.7241, Linear SVM 0.7213, Complement NB 0.6678, Dummy 0.2906. Full report with confusion
 matrix and charts: `reports/model_evaluation.md`.
 
 **Prototype implementation:**
@@ -294,16 +312,23 @@ matrix and charts: `reports/model_evaluation.md`.
 See `README.md` for full commands.
 
 ### Step 9. Test your prototype
-- **Automated tests:** 24/24 passed (`reports/pytest_output.txt`) covering preprocessing, model
-  quality/predictions/thresholds, all API endpoints and user flows.
-- **Browser walkthrough:** tested every tab end-to-end in Chromium; no console errors; alerts,
-  reviews, feedback, settings, reports and exports all functioned (details in
-  [USER_TESTING.md](USER_TESTING.md)).
-- **Key observations:** model misses polite/indirect hate (14 of 15 hand-written probes not
-  flagged) — hence human review is essential; flagged content blurring works; threshold 0.30
-  catches borderline cases; signal words help users understand predictions.
-- **Refinements made now:** blur-by-default + reveal, live-updating badges, signal words,
-  simulation notice, sensitivity presets, input validation, persisted audit history.
+- **Automated tests:** **43/43 passed** (`reports/pytest_output.txt`) covering preprocessing
+  fixes (contractions, leetspeak, repeats), deduplication, label mapping, model quality,
+  metadata thresholds, loader errors, presets, CLI default threshold, all API endpoints and UI flows.
+- **Recovery test:** corrupting `models/hate_speech_model.joblib` and creating a detector
+  triggered automatic retraining once (from outside the project directory, 247 s) and restored
+  the same presets, metrics and predictions (`reports/auto_retrain_check.txt`).
+- **Browser walkthrough:** tested every tab end-to-end in headless Chromium; all flows worked
+  (no console errors after adding a favicon); alerts, reviews, feedback, settings, reports and
+  exports all functioned (details in [USER_TESTING.md](USER_TESTING.md)).
+- **Key observations:** the pruned tree misses many hand-written indirect hate sentences
+  (e.g., "Those people are a disease and should die." → Neither) — hence human review is
+  essential; the Dalmatian borderline post (47% hate) flags only at high sensitivity (0.18)
+  and not at the balanced default (0.52); signal words help users understand predictions.
+- **Refinements made now:** self-healing model loader (retrains once if artifact missing or
+  corrupt), deduplication before splitting, cross-validated tuning, pruning, data-derived
+  threshold presets, pinned dependencies, CI matrix with fresh training, blur-by-default +
+  reveal, decision-path signal words, feedback and audit persistence.
 - **Refinements for later:** local-language data, contextual models, fairness audit, external
   user testing with students/teachers, real platform integration.
 - **Planned external user test:** 3–5 students + 1 teacher using the feedback form in
@@ -350,7 +375,7 @@ table at the top of this document.
 | Evaluation report & charts | `reports/model_evaluation.md`, `reports/*.png` |
 | Flask prototype | `app/app.py`, `app/templates/`, `app/static/` |
 | CLI tool | `src/predict.py` |
-| Automated tests (24) | `tests/`, `reports/pytest_output.txt` |
+| Automated tests (43) | `tests/`, `reports/pytest_output.txt` |
 | Screenshots | `docs/screenshots/` |
 | Data card / Model card | `docs/DATA_CARD.md`, `docs/MODEL_CARD.md` |
 | User testing report | `docs/USER_TESTING.md` |

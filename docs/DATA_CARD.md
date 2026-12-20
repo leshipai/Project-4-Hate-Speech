@@ -8,7 +8,7 @@
 | File used | `data/raw/twitter_data.csv` |
 | Project source | CBSE AI Projects Cookbook GitHub repo, `Project 4- Hate Speech Detection Model/twitter_data.csv` |
 | Original citation | Davidson, T., Warmsley, D., Macy, M., & Weber, I. (2017). *Automated Hate Speech Detection and the Problem of Offensive Language*. Proceedings of ICWSM. |
-| Size | 24,783 tweets (one row per tweet, no duplicate tweet text) |
+| Size | 24,783 raw rows; after cleaning, 972 duplicate cleaned texts (mostly retweets) are removed → 23,806 unique rows |
 | Format | CSV with columns `Unnamed: 0, count, hate_speech, offensive_language, neither, class, tweet` |
 | Language | English (Twitter, 2017-era slang and spelling) |
 
@@ -34,33 +34,45 @@ annotators; the per-class vote counts are in `hate_speech`, `offensive_language`
   streams; each tweet was labelled by multiple crowd-workers (majority vote used).
 - The dataset is public and widely used in NLP research; the cookbook repository distributes the
   CSV directly.
-- **Label noise:** annotator disagreement exists; some rows with `hate_speech > 0` have
-  `class = 1`, and reclaimed language appears in the hate class. The CSV does not contain
-  user-identifying profile data beyond public tweet text and @mentions.
+- **Label noise and duplicate conflicts:** annotator disagreement exists; some rows with
+  `hate_speech > 0` have `class = 1`, reclaimed language appears in the hate class, and 42
+  duplicate-text groups in the raw data have conflicting labels (first occurrence kept). The
+  CSV does not contain user-identifying profile data beyond public tweet text and @mentions.
 
 ## 4. Preprocessing applied (see `src/preprocess.py`)
 
 1. Decode HTML entities (`&amp;`, `&#128514;`, `&lt;`, …).
-2. Lowercase; remove URLs, retweet prefixes (`RT @user:`), @mentions, HTML tags, punctuation,
-   numbers and words containing digits; convert `#hashtag` to `hashtag`.
-3. Remove English stop-words from scikit-learn's bundled list **except negation words**
+2. Lowercase; remove URLs, retweet prefixes (`RT @user:`), @mentions, HTML tags, punctuation
+   and numbers; convert `#hashtag` to `hashtag`; translate simple leetspeak in digit-mixed
+   tokens (`b1tch` → `bitch`, `h8` → `hate`); drop pure numbers/ordinals.
+3. Expand English contractions **before** punctuation removal (`don't` → `do not`,
+   `can't` → `can not`) so negations are preserved instead of becoming stray letters.
+4. Collapse runs of 3+ repeated letters (`haaaaate` → `haate`, `nooooo` → `no`).
+5. Remove English stop-words from scikit-learn's bundled list **except negation words**
    (`not`, `never`, `no`, `nothing`, …) because they change meaning.
-4. Join remaining tokens with spaces. 3 tweets become empty and are dropped → **24,780 rows**.
-5. Save `data/processed/cleaned_dataset.csv` with `tweet`, `clean_text`, `class`, `label`.
+6. Join remaining tokens with spaces. 5 tweets become empty and are dropped → **24,778 rows**.
+7. Save `data/processed/cleaned_dataset.csv` with `tweet`, `clean_text`, `class`, `label`.
 
 We deliberately do **not** use external stemming/stop-word downloads so the pipeline is
 reproducible offline.
 
-## 5. Splits
+## 5. Duplicates and splits
+
+Stripping `RT @user:` reveals retweets with identical cleaned text. **972 duplicate cleaned
+texts** are removed **before splitting** (`keep="first"`), including 42 duplicate groups whose
+rows had conflicting labels. This leaves **23,806 unique rows** and prevents the same tweet
+from leaking across training and test data.
 
 | Split | Rows | Share | Purpose |
 |---|---|---|---|
-| Train | 16,850 | 68% | Fit vectorizer and tree during tuning |
-| Validation | 2,974 | 12% | Select hyper-parameters (34 candidates) |
-| Test | 4,956 | 20% | Final unbiased evaluation (used once) |
+| Train | 19,044 | 80% | 5-fold cross-validated tuning (18 candidates) and final refit |
+| Test | 4,762 | 20% | Final unbiased evaluation (used once) |
 
-Stratified by class, `random_state=42`. After selecting hyper-parameters, the vectorizer and
-model are refit on train + validation (19,824 rows) and evaluated on the untouched test set.
+Stratified by class, `random_state=42`. Hyper-parameters are selected with 5-fold
+`StratifiedKFold` on the training split only; the best pipeline is refit on the full training
+split and evaluated once on the untouched test set. Sensitivity thresholds are derived from
+out-of-fold hate-speech probabilities on the training split. There is no separate validation
+split.
 
 ## 6. Known biases and ethical risks
 

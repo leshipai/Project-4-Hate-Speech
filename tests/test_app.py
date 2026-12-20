@@ -11,6 +11,11 @@ sys.path.insert(0, str(PROJECT_ROOT / "src"))
 
 from app import create_app  # noqa: E402
 
+BORDERLINE_TEXT = (
+    "Don't really care if a fighters black, white, yellow or Dalmatian. "
+    "If he is good he is good."
+)
+
 
 @pytest.fixture()
 def client(tmp_path):
@@ -24,6 +29,9 @@ def test_index_page_loads(client):
     res = client.get("/")
     assert res.status_code == 200
     assert b"SafeSpeak" in res.data
+    # Sensitivity presets are rendered from the artifact's data-derived thresholds.
+    assert b"Data-derived presets" in res.data
+    assert b'data-preset="high"' in res.data
 
 
 def test_health_endpoint(client):
@@ -32,6 +40,7 @@ def test_health_endpoint(client):
     data = res.get_json()
     assert data["status"] == "ok"
     assert data["labels"] == ["Hate speech", "Offensive language", "Neither"]
+    assert {"low", "balanced", "high"} <= set(data["model_metadata"]["thresholds"])
 
 
 def test_analyze_neutral_and_flagged_flow(client):
@@ -65,8 +74,10 @@ def test_analyze_validation(client):
 
 
 def test_settings_are_persisted_and_applied(client):
-    res = client.get("/api/settings")
-    assert res.get_json()["threshold"] == 0.5
+    defaults = client.get("/api/settings").get_json()
+    # Fresh settings use the data-derived "balanced" preset, not a hard-coded 0.5.
+    assert defaults["threshold"] == defaults["presets"]["balanced"]
+    assert defaults["presets"]["high"] < defaults["presets"]["balanced"] < defaults["presets"]["low"]
 
     res = client.post("/api/settings", json={"threshold": 0.3, "monitor_offensive": False})
     assert res.status_code == 200
@@ -77,12 +88,9 @@ def test_settings_are_persisted_and_applied(client):
     assert client.get("/api/settings").get_json()["threshold"] == 0.3
     assert client.post("/api/settings", json={"threshold": 5}).status_code == 400
 
-    # Borderline hate speech becomes flagged at threshold 0.3.
-    data = client.post(
-        "/api/analyze",
-        json={"text": "Get out of my country you dirty criminals, we hate you."},
-    ).get_json()
-    assert data["flagged"] is True
+    # The borderline post (Hate speech ~0.47) is not flagged at the balanced preset
+    # but becomes flagged at threshold 0.3.
+    assert client.post("/api/analyze", json={"text": BORDERLINE_TEXT}).get_json()["flagged"] is True
 
 
 def test_alerts_lifecycle(client):
@@ -180,6 +188,13 @@ def test_live_stream_endpoint(client):
     assert data["item"]["id"] == 4
     assert data["result"]["flagged"] is True
     assert data["alert_id"] is not None
+
+    # index 9 is the borderline post: not flagged at the balanced preset.
+    res = client.get("/api/stream/next?index=9")
+    data = res.get_json()
+    assert data["item"]["id"] == 10
+    assert data["result"]["flagged"] is False
+    assert data["result"]["probabilities"]["Hate speech"] < 0.5
 
 
 def test_stats_endpoint(client):
