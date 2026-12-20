@@ -19,25 +19,27 @@ reporting.
 | Neither-class F1 | **0.8903** |
 
 > The model is an educational prototype and decision-support tool for human moderators — not
-> an automatic censorship system. See [Limitations](#limitations--ethics).
+> an automatic censorship system. See [Limitations](#7-limitations--ethics).
 
 ---
 
 ## 1. Quick start
 
 ```bash
-cd hate-speech-detection
+git clone https://github.com/leshipai/Project-4-Hate-Speech.git
+cd Project-4-Hate-Speech
+
 python3 -m venv .venv
-source .venv/bin/activate
+source .venv/bin/activate          # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
 
 # 1) (Optional) re-download the dataset — a copy is already in data/raw/
 python src/download_data.py
 
-# 2) Train + evaluate the Decision Tree (~2 minutes) and save charts/reports
+# 2) (Optional) retrain + evaluate — the trained model is already in models/
 python src/train_model.py
 
-# 3) Run the web prototype -> http://127.0.0.1:5000
+# 3) Start the local web app -> open http://127.0.0.1:5000 in your browser
 python app/app.py
 
 # 4) Command-line prediction
@@ -52,7 +54,117 @@ Everything runs locally. No API keys, cloud accounts or external services are ne
 
 ---
 
-## 2. The ten cookbook features — where to find them
+## 2. Local web view setup (step by step)
+
+Follow these steps to open the SafeSpeak web interface on your own computer.
+
+### Prerequisites
+- **Python 3.10 or newer** (check with `python3 --version` or `python --version`)
+- `pip` (comes with Python) and a modern browser (Chrome, Firefox, Edge, Safari)
+- Internet access only for the initial `pip install` / `git clone`; the app itself runs offline
+
+### Step 1 — Clone the repository
+```bash
+git clone https://github.com/leshipai/Project-4-Hate-Speech.git
+cd Project-4-Hate-Speech
+```
+(If you already downloaded the folder, just `cd` into it.)
+
+### Step 2 — Create and activate a virtual environment
+```bash
+# Linux / macOS
+python3 -m venv .venv
+source .venv/bin/activate
+
+# Windows (Command Prompt or PowerShell)
+python -m venv .venv
+.venv\Scripts\activate
+```
+You should see `(.venv)` at the start of your terminal prompt.
+
+### Step 3 — Install dependencies
+```bash
+pip install --upgrade pip
+pip install -r requirements.txt
+```
+This installs Flask, pandas, scikit-learn, NumPy, SciPy, matplotlib, joblib and pytest.
+
+### Step 4 — Check the model files
+The trained model is already included in the repo, so training is **not required** to run the
+web app:
+- `models/hate_speech_model.joblib` — Decision Tree + CountVectorizer
+- `models/metrics.json` — evaluation metrics
+- `data/raw/twitter_data.csv` — labelled dataset
+
+If you want to retrain from scratch (takes ~2 minutes):
+```bash
+python src/train_model.py
+```
+
+### Step 5 — Start the local server
+```bash
+python app/app.py
+```
+You should see:
+```
+Starting Hate Speech Detection prototype on http://127.0.0.1:5000
+ * Running on http://127.0.0.1:5000
+```
+Keep this terminal window open while using the app. The first launch automatically creates a
+local SQLite database at `app/data/app.db` (analyses, alerts, reviews, feedback, reports,
+settings).
+
+### Step 6 — Open the web view
+Open your browser and go to:
+
+**http://127.0.0.1:5000**
+
+You can also use **http://localhost:5000** — they point to the same local server.
+
+What to try first:
+1. **Dashboard** — paste a message (or click a sample button) and press **Analyse text**.
+2. **Live Monitor** — press **Start monitoring** to watch the simulated feed and see alerts.
+3. **Alerts / Review Queue** — acknowledge alerts and record a moderation decision.
+4. **Settings** — change the sensitivity threshold or blur/sound preferences.
+5. **Reports & Advocacy** — create and download an evidence report.
+
+### Step 7 — Stop the server
+Press `Ctrl + C` in the terminal where the server is running. To start it again later, just
+activate the virtual environment and run `python app/app.py` again.
+
+### Optional — use a different port
+```bash
+# Linux / macOS
+PORT=8000 python app/app.py        # -> http://127.0.0.1:8000
+
+# Windows PowerShell
+$env:PORT=8000; python app/app.py
+
+# Windows Command Prompt
+set PORT=8000 && python app\app.py
+```
+
+### Optional — reset the app data
+Delete the local database and restart the server to start with a clean dashboard:
+```bash
+rm -f app/data/app.db        # Windows: del app\data\app.db
+python app/app.py
+```
+
+### Troubleshooting
+| Problem | Fix |
+|---|---|
+| `python: command not found` | Use `python3` (Linux/macOS) or install Python from python.org and tick "Add Python to PATH" (Windows). |
+| `ModuleNotFoundError: No module named 'flask'` | The virtual environment is not active or dependencies are missing — run `source .venv/bin/activate` (`.venv\Scripts\activate` on Windows) then `pip install -r requirements.txt`. |
+| `Model artifact not found` | Run `python src/train_model.py` to regenerate `models/hate_speech_model.joblib`. |
+| `Address already in use` / port 5000 busy | Start on another port with `PORT=8000 python app/app.py` (see above). On macOS, port 5000 may be used by AirPlay Receiver — use another port. |
+| Browser shows "can't reach this page" | Make sure the terminal running `python app/app.py` is still open and shows no error, and that you opened `http://127.0.0.1:5000` (not https). |
+| Page loads but no styles | Hard-refresh the browser (`Ctrl + Shift + R`) or check that `app/static/style.css` exists. |
+| Model predictions look wrong | The model is a Decision Tree trained on 2017 English tweets and is an educational prototype — see [Limitations & ethics](#7-limitations--ethics). |
+
+---
+
+## 3. The ten cookbook features — where to find them
 
 | # | Feature (from the cookbook) | Implementation in SafeSpeak |
 |---|---|---|
@@ -69,7 +181,7 @@ Everything runs locally. No API keys, cloud accounts or external services are ne
 
 ---
 
-## 3. Repository structure
+## 4. Repository structure
 
 ```
 hate-speech-detection/
@@ -116,7 +228,7 @@ hate-speech-detection/
 
 ---
 
-## 4. How the model works
+## 5. How the model works
 
 1. **Data:** 24,783 labelled tweets from the cookbook repository
    (`twitter_data.csv`; 0 = Hate speech 1,430 · 1 = Offensive language 19,190 · 2 = Neither 4,163).
@@ -158,7 +270,7 @@ we corrected and documented:
 
 ---
 
-## 5. Screenshots
+## 6. Screenshots
 
 | Dashboard — analyse a message | Live Monitor |
 |---|---|
@@ -174,7 +286,7 @@ we corrected and documented:
 
 ---
 
-## 6. Limitations & ethics
+## 7. Limitations & ethics
 
 - **Keyword reliance:** a Decision Tree on word counts learns dataset-specific tokens. In our
   internal probe, 14 of 15 hand-written polite/indirect hate sentences were **not** flagged —
@@ -192,7 +304,7 @@ More detail: [Data Card](docs/DATA_CARD.md) · [Model Card](docs/MODEL_CARD.md) 
 
 ---
 
-## 7. Attribution
+## 8. Attribution
 
 - Project brief: CBSE & 1M1B, *Artificial Intelligence Curriculum — AI Projects Cookbook for
   Classes XI & XII*, Project 4, pages 24–25.
