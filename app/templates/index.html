@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SafeSpeak · Hate Speech Detection Prototype</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Sidebar -->
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="brand-mark">SS</div>
+        <div>
+          <div class="brand-name">SafeSpeak</div>
+          <div class="brand-sub">Hate Speech Detection</div>
+        </div>
+      </div>
+
+      <nav class="nav" aria-label="Main navigation">
+        <button class="nav-item active" data-tab="dashboard"><span class="nav-ico">◉</span> Dashboard</button>
+        <button class="nav-item" data-tab="monitor"><span class="nav-ico">◎</span> Live Monitor</button>
+        <button class="nav-item" data-tab="alerts"><span class="nav-ico">⚑</span> Alerts <span class="badge" id="alerts-badge">0</span></button>
+        <button class="nav-item" data-tab="reviews"><span class="nav-ico">☑</span> Review Queue <span class="badge subtle" id="reviews-badge">0</span></button>
+        <button class="nav-item" data-tab="feedback"><span class="nav-ico">✦</span> Feedback</button>
+        <button class="nav-item" data-tab="reports"><span class="nav-ico">➤</span> Reports &amp; Advocacy</button>
+        <button class="nav-item" data-tab="learn"><span class="nav-ico">✎</span> Learn</button>
+        <button class="nav-item" data-tab="settings"><span class="nav-ico">⚙</span> Settings</button>
+      </nav>
+
+      <div class="sidebar-foot">
+        <div class="model-pill"><span class="dot"></span> Decision Tree · loaded</div>
+        <p>CBSE AI Projects Cookbook<br>Project 4 · SDG 3</p>
+      </div>
+    </aside>
+
+    <!-- Main -->
+    <main class="main">
+      <div class="disclaimer" id="disclaimer-bar">
+        <strong>Educational prototype:</strong> predictions can be wrong and are meant to support — not replace — human moderators. Flagged text may be hidden according to your settings.
+      </div>
+
+      <!-- ============ DASHBOARD ============ -->
+      <section class="tab-panel active" id="tab-dashboard">
+        <div class="page-head">
+          <div>
+            <h1>Dashboard</h1>
+            <p>Analyse messages, monitor a simulated public feed and review what the AI flags.</p>
+          </div>
+          <button class="btn ghost" id="refresh-all-btn">↻ Refresh</button>
+        </div>
+
+        <div class="stat-grid">
+          <div class="stat-card"><div class="stat-label">Texts analysed</div><div class="stat-value" id="stat-total">0</div><div class="stat-note">all sources</div></div>
+          <div class="stat-card"><div class="stat-label">Flagged</div><div class="stat-value" id="stat-flagged">0</div><div class="stat-note" id="stat-flagged-note">0% of analysed</div></div>
+          <div class="stat-card warn"><div class="stat-label">New alerts</div><div class="stat-value" id="stat-pending-alerts">0</div><div class="stat-note">awaiting acknowledgement</div></div>
+          <div class="stat-card info"><div class="stat-label">Pending reviews</div><div class="stat-value" id="stat-pending-reviews">0</div><div class="stat-note">human decision needed</div></div>
+          <div class="stat-card ok"><div class="stat-label">Feedback agreement</div><div class="stat-value" id="stat-agreement">—</div><div class="stat-note" id="stat-agreement-note">no feedback yet</div></div>
+        </div>
+
+        <div class="grid-2">
+          <div class="card analyzer-card">
+            <div class="card-head">
+              <h2>Analyse a message</h2>
+              <span class="chip">Feature 1 · Accessing the tool</span>
+            </div>
+            <label class="sr-only" for="analyze-text">Text to analyse</label>
+            <textarea id="analyze-text" rows="4" maxlength="5000" placeholder="Type or paste a message, tweet or comment…"></textarea>
+            <div class="row between wrap gap">
+              <div class="sample-buttons">
+                <span class="muted small">Try a sample:</span>
+                <button class="btn tiny ghost sample-btn" data-sample="neutral">Neutral</button>
+                <button class="btn tiny ghost sample-btn" data-sample="offensive">Offensive</button>
+                <button class="btn tiny ghost sample-btn" data-sample="hate">Hate speech</button>
+              </div>
+              <button class="btn primary" id="analyze-btn">Analyse text</button>
+            </div>
+            <div id="analyze-error" class="error-box hidden"></div>
+            <div id="analyze-result" class="result hidden"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <h2>Recent activity</h2>
+              <span class="muted small">latest 8 analyses</span>
+            </div>
+            <div id="recent-list" class="list"><div class="empty">No analyses yet. Try the analyser or start the live monitor.</div></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============ LIVE MONITOR ============ -->
+      <section class="tab-panel" id="tab-monitor">
+        <div class="page-head">
+          <div>
+            <h1>Live Monitor</h1>
+            <p>Watch a simulated public feed pass through the model in near real-time.</p>
+          </div>
+          <div class="row gap">
+            <button class="btn primary" id="monitor-toggle-btn">▶ Start monitoring</button>
+            <button class="btn ghost" id="monitor-reset-btn">Reset</button>
+          </div>
+        </div>
+
+        <div class="notice">
+          <strong>Simulation notice:</strong> This demo replays a curated sample feed (<code>app/data/live_feed.json</code>) to show how real-time monitoring would work. No live social-media account is connected.
+        </div>
+
+        <div class="monitor-grid">
+          <div class="card">
+            <div class="card-head">
+              <h2>Incoming feed</h2>
+              <span class="live-indicator" id="live-indicator"><span class="dot"></span> Idle</span>
+            </div>
+            <div id="monitor-feed" class="feed-list"><div class="empty">Press “Start monitoring” to stream posts through the detector.</div></div>
+          </div>
+          <div class="card side-card">
+            <h2>Session summary</h2>
+            <div class="mini-stats">
+              <div><span class="mini-value" id="monitor-processed">0</span><span class="mini-label">processed</span></div>
+              <div><span class="mini-value danger" id="monitor-flagged">0</span><span class="mini-label">flagged</span></div>
+              <div><span class="mini-value" id="monitor-hate">0</span><span class="mini-label">hate speech</span></div>
+              <div><span class="mini-value" id="monitor-offensive">0</span><span class="mini-label">offensive</span></div>
+            </div>
+            <h3>How it works</h3>
+            <ol class="steps">
+              <li>Each post is cleaned and converted into token counts.</li>
+              <li>The Decision Tree predicts a class and probability for each post.</li>
+              <li>If a monitored category crosses your sensitivity threshold, an alert is created.</li>
+              <li>Flagged posts appear in the Review Queue for a human decision.</li>
+            </ol>
+            <p class="muted small">Adjust sensitivity and monitored categories in <button class="link-btn" data-goto="settings">Settings</button>.</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============ ALERTS ============ -->
+      <section class="tab-panel" id="tab-alerts">
+        <div class="page-head">
+          <div>
+            <h1>Alerts</h1>
+            <p>Flagged content that crossed your monitoring threshold.</p>
+          </div>
+          <button class="btn ghost" id="ack-all-btn">Acknowledge all new</button>
+        </div>
+        <div class="filter-row" id="alert-filters">
+          <button class="filter-btn active" data-status="all">All</button>
+          <button class="filter-btn" data-status="new">New</button>
+          <button class="filter-btn" data-status="acknowledged">Acknowledged</button>
+          <button class="filter-btn" data-status="reviewed">Reviewed</button>
+          <button class="filter-btn" data-status="dismissed">Dismissed</button>
+        </div>
+        <div id="alerts-list" class="list"><div class="empty">No alerts yet.</div></div>
+      </section>
+
+      <!-- ============ REVIEW QUEUE ============ -->
+      <section class="tab-panel" id="tab-reviews">
+        <div class="page-head">
+          <div>
+            <h1>Review Queue &amp; Decisions</h1>
+            <p>Check flagged content, give feedback on the prediction and record the moderation decision.</p>
+          </div>
+        </div>
+        <div class="notice">
+          <strong>Human-in-the-loop:</strong> Review each flagged item before acting. “Incorrect” feedback helps measure the model's real-world accuracy.
+        </div>
+        <div class="grid-2 reviews-layout">
+          <div id="review-queue" class="stack"><div class="empty">No flagged content yet.</div></div>
+          <div class="card">
+            <h2>Decision history</h2>
+            <div id="review-history" class="list"><div class="empty">No decisions recorded yet.</div></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============ FEEDBACK ============ -->
+      <section class="tab-panel" id="tab-feedback">
+        <div class="page-head">
+          <div>
+            <h1>User Feedback</h1>
+            <p>What users told us about the model's predictions.</p>
+          </div>
+        </div>
+        <div class="stat-grid three">
+          <div class="stat-card"><div class="stat-label">Feedback received</div><div class="stat-value" id="fb-total">0</div></div>
+          <div class="stat-card ok"><div class="stat-label">Marked correct</div><div class="stat-value" id="fb-correct">0</div></div>
+          <div class="stat-card warn"><div class="stat-label">Marked incorrect</div><div class="stat-value" id="fb-incorrect">0</div></div>
+        </div>
+        <div class="card">
+          <h2>Recent feedback</h2>
+          <div id="feedback-list" class="list"><div class="empty">No feedback yet. Use the thumbs up/down after analysing a message.</div></div>
+        </div>
+      </section>
+
+      <!-- ============ REPORTS & ADVOCACY ============ -->
+      <section class="tab-panel" id="tab-reports">
+        <div class="page-head">
+          <div>
+            <h1>Reports &amp; Advocacy</h1>
+            <p>Turn detection results into an evidence-backed report you can share with a platform, school or authority.</p>
+          </div>
+          <a class="btn ghost" href="/api/export/analyses.csv" download>⤓ Export analyses CSV</a>
+        </div>
+        <div class="grid-2">
+          <div class="card">
+            <h2>Create an advocacy report</h2>
+            <form id="report-form" class="form">
+              <label>Report title
+                <input type="text" id="report-title" required maxlength="200" placeholder="e.g., Weekly hate-speech summary for Class XI project">
+              </label>
+              <div class="row gap wrap">
+                <label>Platform
+                  <select id="report-platform">
+                    <option>Twitter / X</option>
+                    <option>Facebook</option>
+                    <option>Instagram</option>
+                    <option>LinkedIn</option>
+                    <option>School / Community</option>
+                    <option>Other</option>
+                  </select>
+                </label>
+                <label>Category
+                  <select id="report-category">
+                    <option>Hate speech</option>
+                    <option>Offensive language</option>
+                    <option>Online harassment</option>
+                    <option>Misinformation</option>
+                  </select>
+                </label>
+              </div>
+              <label>Description / context
+                <textarea id="report-description" rows="4" placeholder="Describe what was observed, who was targeted and any action already taken…"></textarea>
+              </label>
+              <label class="checkbox"><input type="checkbox" id="report-attach-stats" checked> Attach summary statistics from this tool</label>
+              <button type="submit" class="btn primary">Create report</button>
+            </form>
+          </div>
+          <div class="stack">
+            <div class="card">
+              <h2>Reporting safely — 6 steps</h2>
+              <ol class="steps">
+                <li><strong>Do not engage</strong> with the account or share the content.</li>
+                <li><strong>Capture evidence</strong> (screenshot, URL, date/time).</li>
+                <li><strong>Report in-app</strong> using the platform's hate-speech category.</li>
+                <li><strong>Block / mute</strong> the account to stop further contact.</li>
+                <li><strong>Support the target</strong> — check in and encourage them to tell a trusted adult.</li>
+                <li><strong>Escalate</strong> threats to safety to school authorities or the authorities (India: cybercrime.gov.in, 1930, emergency 112).</li>
+              </ol>
+            </div>
+            <div class="card">
+              <h2>Saved reports</h2>
+              <div id="reports-list" class="list"><div class="empty">No reports created yet.</div></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============ LEARN ============ -->
+      <section class="tab-panel" id="tab-learn">
+        <div class="page-head">
+          <div>
+            <h1>Educational Resources</h1>
+            <p>Understand hate speech, how this AI works, its limits and how to respond safely.</p>
+          </div>
+        </div>
+        <div id="resources-grid" class="resource-grid"></div>
+      </section>
+
+      <!-- ============ SETTINGS ============ -->
+      <section class="tab-panel" id="tab-settings">
+        <div class="page-head">
+          <div>
+            <h1>Settings</h1>
+            <p>Customise what the monitor flags and how alerts are shown.</p>
+          </div>
+        </div>
+        <div class="grid-2">
+          <div class="card">
+            <h2>Sensitivity &amp; categories</h2>
+            <p class="muted small">A post is flagged when the predicted probability of a monitored category is at or above your threshold. Lower threshold = more sensitive (more alerts, more false positives).</p>
+            <div class="preset-row" id="preset-row">
+              <button class="preset-btn" data-preset="low" data-threshold="0.7">Low sensitivity <span>0.70</span></button>
+              <button class="preset-btn" data-preset="balanced" data-threshold="0.5">Balanced <span>0.50</span></button>
+              <button class="preset-btn" data-preset="high" data-threshold="0.3">High sensitivity <span>0.30</span></button>
+            </div>
+            <label class="range-label">Alert threshold: <strong id="threshold-display">0.50</strong></label>
+            <input type="range" id="threshold-input" min="0.05" max="0.95" step="0.05" value="0.50">
+            <div class="form">
+              <label class="checkbox"><input type="checkbox" id="setting-hate" checked> Monitor <strong>Hate speech</strong> (high severity)</label>
+              <label class="checkbox"><input type="checkbox" id="setting-offensive" checked> Monitor <strong>Offensive language</strong> (medium severity)</label>
+              <label class="checkbox"><input type="checkbox" id="setting-blur" checked> Blur flagged content until revealed</label>
+              <label class="checkbox"><input type="checkbox" id="setting-sound" checked> Play alert sound on new flagged content</label>
+            </div>
+            <button class="btn primary" id="save-settings-btn">Save settings</button>
+            <span id="settings-saved" class="saved-note hidden">✓ Saved</span>
+          </div>
+          <div class="card">
+            <h2>How preferences work</h2>
+            <ul class="bullets">
+              <li><strong>Threshold</strong> — probabilities come from the Decision Tree's leaf class distribution. A high threshold (0.70) only flags very confident predictions; a low threshold (0.30) catches more borderline cases.</li>
+              <li><strong>Categories</strong> — turn off “Offensive language” if you only want to see hate speech alerts, or turn off both to use the analyser as a pure classifier without alerts.</li>
+              <li><strong>Blur</strong> — hides flagged text in the live feed and lists so users are not exposed to harmful content unexpectedly.</li>
+              <li><strong>Sound</strong> — plays a short tone when a new alert is raised (if your browser allows audio).</li>
+              <li>Settings are stored in the local SQLite database and applied to every new analysis immediately.</li>
+            </ul>
+            <div class="notice small-notice">
+              <strong>Privacy:</strong> everything runs locally on this computer. Texts you analyse are stored only in <code>app/data/app.db</code> for this prototype.
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <div id="toast-container" class="toast-container" aria-live="polite"></div>
+  <script src="{{ url_for('static', filename='app.js') }}"></script>
+</body>
+</html>

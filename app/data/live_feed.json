@@ -1,0 +1,98 @@
+[
+  {
+    "id": 1,
+    "author": "Meera Sharma",
+    "handle": "@meera_reads",
+    "avatar": "MS",
+    "time": "just now",
+    "text": "Just finished my morning walk in the park — the weather is lovely today!"
+  },
+  {
+    "id": 2,
+    "author": "Unknown User",
+    "handle": "@angry_cabbie_22",
+    "avatar": "AU",
+    "time": "1 min ago",
+    "text": "You are a fucking idiot and a piece of shit."
+  },
+  {
+    "id": 3,
+    "author": "Ananya Iyer",
+    "handle": "@ananya_science",
+    "avatar": "AI",
+    "time": "2 min ago",
+    "text": "Excited to present our school science project on renewable energy tomorrow!"
+  },
+  {
+    "id": 4,
+    "author": "Unknown User",
+    "handle": "@troll_account_7",
+    "avatar": "TU",
+    "time": "3 min ago",
+    "text": "Go kill yourself, nobody wants you here."
+  },
+  {
+    "id": 5,
+    "author": "Kabir Singh",
+    "handle": "@kabir_community",
+    "avatar": "KS",
+    "time": "4 min ago",
+    "text": "Thank you to everyone who helped clean up the community garden this weekend."
+  },
+  {
+    "id": 6,
+    "author": "Dev Patel",
+    "handle": "@dev_sports",
+    "avatar": "DP",
+    "time": "5 min ago",
+    "text": "What the fuck is wrong with you, you dumb asshole."
+  },
+  {
+    "id": 7,
+    "author": "Unknown User",
+    "handle": "@random_voice91",
+    "avatar": "RU",
+    "time": "6 min ago",
+    "text": "You are such a stupid idiot, I will kill you."
+  },
+  {
+    "id": 8,
+    "author": "Sara Khan",
+    "handle": "@sara_celebrates",
+    "avatar": "SK",
+    "time": "7 min ago",
+    "text": "Happy birthday to my best friend! Wishing you a wonderful year ahead."
+  },
+  {
+    "id": 9,
+    "author": "Unknown User",
+    "handle": "@angry_poster_55",
+    "avatar": "AU",
+    "time": "8 min ago",
+    "text": "You stupid piece of shit, fuck off."
+  },
+  {
+    "id": 10,
+    "author": "Unknown User",
+    "handle": "@hateful_handle",
+    "avatar": "UH",
+    "time": "9 min ago",
+    "text": "Get out of my country you dirty criminals, we hate you."
+  },
+  {
+    "id": 11,
+    "author": "Priya Nair",
+    "handle": "@priya_library",
+    "avatar": "PN",
+    "time": "10 min ago",
+    "text": "New library books have arrived — check out the reading list for this month."
+  },
+  {
+    "id": 12,
+    "author": "Arjun Mehta",
+    "handle": "@arjun_commute",
+    "avatar": "AM",
+    "time": "11 min ago",
+    "text": "This shit is so fucking stupid, I hate it."
+  }
+]

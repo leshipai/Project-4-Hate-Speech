@@ -1,0 +1,32 @@
+============================= test session starts ==============================
+platform linux -- Python 3.13.5, pytest-9.2.0, pluggy-1.7.0 -- /home/leshipai/Documents/Default Project/hate-speech-detection/.venv/bin/python
+cachedir: .pytest_cache
+rootdir: /home/leshipai/Documents/Default Project/hate-speech-detection
+collecting ... collected 24 items
+
+tests/test_app.py::test_index_page_loads PASSED                          [  4%]
+tests/test_app.py::test_health_endpoint PASSED                           [  8%]
+tests/test_app.py::test_analyze_neutral_and_flagged_flow PASSED          [ 12%]
+tests/test_app.py::test_analyze_validation PASSED                        [ 16%]
+tests/test_app.py::test_settings_are_persisted_and_applied PASSED        [ 20%]
+tests/test_app.py::test_alerts_lifecycle PASSED                          [ 25%]
+tests/test_app.py::test_review_and_decision_flow PASSED                  [ 29%]
+tests/test_app.py::test_feedback_flow PASSED                             [ 33%]
+tests/test_app.py::test_live_stream_endpoint PASSED                      [ 37%]
+tests/test_app.py::test_stats_endpoint PASSED                            [ 41%]
+tests/test_app.py::test_reports_create_export_and_csv PASSED             [ 45%]
+tests/test_app.py::test_resources_endpoint PASSED                        [ 50%]
+tests/test_model.py::test_metrics_file_meets_minimum_quality PASSED      [ 54%]
+tests/test_model.py::test_neutral_text_is_not_flagged PASSED             [ 58%]
+tests/test_model.py::test_hateful_text_is_flagged_high_severity PASSED   [ 62%]
+tests/test_model.py::test_offensive_text_is_flagged_medium_severity PASSED [ 66%]
+tests/test_model.py::test_threshold_and_category_settings_change_flagging PASSED [ 70%]
+tests/test_model.py::test_empty_text_returns_neutral PASSED              [ 75%]
+tests/test_model.py::test_batch_and_summary PASSED                       [ 79%]
+tests/test_preprocess.py::test_label_map_matches_dataset_classes PASSED  [ 83%]
+tests/test_preprocess.py::test_clean_text_removes_noise_and_keeps_meaningful_words PASSED [ 87%]
+tests/test_preprocess.py::test_clean_text_keeps_negations PASSED         [ 91%]
+tests/test_preprocess.py::test_clean_text_handles_empty_and_html_entities PASSED [ 95%]
+tests/test_preprocess.py::test_dataset_schema_and_classes PASSED         [100%]
+
+============================= 24 passed in 10.49s ==============================
