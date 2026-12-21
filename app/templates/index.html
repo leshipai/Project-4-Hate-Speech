@@ -3,69 +3,122 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="light dark">
   <title>SafeSpeak · Hate Speech Detection Prototype</title>
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%236c5ce7'/%3E%3Ctext x='32' y='43' font-size='28' font-family='Arial' font-weight='700' text-anchor='middle' fill='white'%3ESS%3C/text%3E%3C/svg%3E">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill='%230969da' fill-rule='evenodd' d='M8 1l6 2.4v4.1c0 3.6-2.6 6.2-6 7.5-3.4-1.3-6-3.9-6-7.5V3.4L8 1z'/%3E%3C/svg%3E">
+  <script>
+    /* Apply the saved theme before first paint to avoid a flash of the wrong theme. */
+    (function () {
+      try {
+        var t = window.localStorage.getItem('safespeak-theme');
+        if (t === 'light' || t === 'dark') document.documentElement.setAttribute('data-theme', t);
+      } catch (e) { /* storage blocked: fall back to the OS preference */ }
+    })();
+  </script>
   <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
 </head>
 <body>
-  <div class="app-shell">
-    <!-- Sidebar -->
-    <aside class="sidebar">
-      <div class="brand">
-        <div class="brand-mark">SS</div>
-        <div>
-          <div class="brand-name">SafeSpeak</div>
-          <div class="brand-sub">Hate Speech Detection</div>
+  <!-- Inline SVG sprite (Octicons, MIT licence) — no external assets. -->
+  <svg style="display:none" aria-hidden="true">
+    <symbol id="i-shield" viewBox="0 0 16 16"><path d="M7.467.133a1.748 1.748 0 0 1 1.066 0l5.25 1.68A1.75 1.75 0 0 1 15 3.48V7c0 1.566-.32 3.182-1.303 4.682-.983 1.498-2.585 2.813-5.032 3.855a1.697 1.697 0 0 1-1.33 0c-2.447-1.042-4.049-2.357-5.032-3.855C1.32 10.182 1 8.566 1 7V3.48a1.75 1.75 0 0 1 1.217-1.667Zm.61 1.429a.25.25 0 0 0-.153 0l-5.25 1.68a.25.25 0 0 0-.174.238V7c0 1.358.275 2.666 1.057 3.86.784 1.194 2.121 2.34 4.366 3.297a.196.196 0 0 0 .154 0c2.245-.956 3.582-2.104 4.366-3.298C13.225 9.666 13.5 8.36 13.5 7V3.48a.251.251 0 0 0-.174-.237l-5.25-1.68ZM8.75 4.75v3a.75.75 0 0 1-1.5 0v-3a.75.75 0 0 1 1.5 0ZM9 10.5a1 1 0 1 1-2 0 1 1 0 0 1 2 0Z"/></symbol>
+    <symbol id="i-graph" viewBox="0 0 16 16"><path d="M1.5 1.75V13.5h13.75a.75.75 0 0 1 0 1.5H.75a.75.75 0 0 1-.75-.75V1.75a.75.75 0 0 1 1.5 0Zm14.28 2.53-5.25 5.25a.75.75 0 0 1-1.06 0L7 7.06 4.28 9.78a.751.751 0 0 1-1.042-.018.751.751 0 0 1-.018-1.042l3.25-3.25a.75.75 0 0 1 1.06 0L10 7.94l4.72-4.72a.751.751 0 0 1 1.042.018.751.751 0 0 1 .018 1.042Z"/></symbol>
+    <symbol id="i-pulse" viewBox="0 0 16 16"><path d="M6 2c.306 0 .582.187.696.471L10 10.731l1.304-3.26A.751.751 0 0 1 12 7h3.25a.75.75 0 0 1 0 1.5h-2.742l-1.812 4.528a.751.751 0 0 1-1.392 0L6 4.77 4.696 8.03A.75.75 0 0 1 4 8.5H.75a.75.75 0 0 1 0-1.5h2.742l1.812-4.529A.751.751 0 0 1 6 2Z"/></symbol>
+    <symbol id="i-bell" viewBox="0 0 16 16"><path d="M8 16a2 2 0 0 0 1.985-1.75c.017-.137-.097-.25-.235-.25h-3.5c-.138 0-.252.113-.235.25A2 2 0 0 0 8 16ZM3 5a5 5 0 0 1 10 0v2.947c0 .05.015.098.042.139l1.703 2.555A1.519 1.519 0 0 1 13.482 13H2.518a1.516 1.516 0 0 1-1.263-2.36l1.703-2.554A.255.255 0 0 0 3 7.947Zm5-3.5A3.5 3.5 0 0 0 4.5 5v2.947c0 .346-.102.683-.294.97l-1.703 2.556a.017.017 0 0 0-.003.01l.001.006c0 .002.002.004.004.006l.006.004.007.001h10.964l.007-.001.006-.004.004-.006.001-.007a.017.017 0 0 0-.003-.01l-1.703-2.554a1.745 1.745 0 0 1-.294-.97V5A3.5 3.5 0 0 0 8 1.5Z"/></symbol>
+    <symbol id="i-checklist" viewBox="0 0 16 16"><path d="M2.5 1.75v11.5c0 .138.112.25.25.25h3.17a.75.75 0 0 1 0 1.5H2.75A1.75 1.75 0 0 1 1 13.25V1.75C1 .784 1.784 0 2.75 0h8.5C12.216 0 13 .784 13 1.75v7.736a.75.75 0 0 1-1.5 0V1.75a.25.25 0 0 0-.25-.25h-8.5a.25.25 0 0 0-.25.25Zm13.274 9.537v-.001l-4.557 4.45a.75.75 0 0 1-1.055-.008l-1.943-1.95a.75.75 0 0 1 1.062-1.058l1.419 1.425 4.026-3.932a.75.75 0 1 1 1.048 1.074ZM4.75 4h4.5a.75.75 0 0 1 0 1.5h-4.5a.75.75 0 0 1 0-1.5ZM4 7.75A.75.75 0 0 1 4.75 7h2a.75.75 0 0 1 0 1.5h-2A.75.75 0 0 1 4 7.75Z"/></symbol>
+    <symbol id="i-comment-discussion" viewBox="0 0 16 16"><path d="M1.75 1h8.5c.966 0 1.75.784 1.75 1.75v5.5A1.75 1.75 0 0 1 10.25 10H7.061l-2.574 2.573A1.458 1.458 0 0 1 2 11.543V10h-.25A1.75 1.75 0 0 1 0 8.25v-5.5C0 1.784.784 1 1.75 1ZM1.5 2.75v5.5c0 .138.112.25.25.25h1a.75.75 0 0 1 .75.75v2.19l2.72-2.72a.749.749 0 0 1 .53-.22h3.5a.25.25 0 0 0 .25-.25v-5.5a.25.25 0 0 0-.25-.25h-8.5a.25.25 0 0 0-.25.25Zm13 2a.25.25 0 0 0-.25-.25h-.5a.75.75 0 0 1 0-1.5h.5c.966 0 1.75.784 1.75 1.75v5.5A1.75 1.75 0 0 1 14.25 12H14v1.543a1.458 1.458 0 0 1-2.487 1.03L9.22 12.28a.749.749 0 0 1 .326-1.275.749.749 0 0 1 .734.215l2.22 2.22v-2.19a.75.75 0 0 1 .75-.75h1a.25.25 0 0 0 .25-.25Z"/></symbol>
+    <symbol id="i-report" viewBox="0 0 16 16"><path d="M0 1.75C0 .784.784 0 1.75 0h12.5C15.216 0 16 .784 16 1.75v9.5A1.75 1.75 0 0 1 14.25 13H8.06l-2.573 2.573A1.458 1.458 0 0 1 3 14.543V13H1.75A1.75 1.75 0 0 1 0 11.25Zm1.75-.25a.25.25 0 0 0-.25.25v9.5c0 .138.112.25.25.25h2a.75.75 0 0 1 .75.75v2.19l2.72-2.72a.749.749 0 0 1 .53-.22h6.5a.25.25 0 0 0 .25-.25v-9.5a.25.25 0 0 0-.25-.25Zm7 2.25v2.5a.75.75 0 0 1-1.5 0v-2.5a.75.75 0 0 1 1.5 0ZM9 9a1 1 0 1 1-2 0 1 1 0 0 1 2 0Z"/></symbol>
+    <symbol id="i-book" viewBox="0 0 16 16"><path d="M0 1.75A.75.75 0 0 1 .75 1h4.253c1.227 0 2.317.59 3 1.501A3.743 3.743 0 0 1 11.006 1h4.245a.75.75 0 0 1 .75.75v10.5a.75.75 0 0 1-.75.75h-4.507a2.25 2.25 0 0 0-1.591.659l-.622.621a.75.75 0 0 1-1.06 0l-.622-.621A2.25 2.25 0 0 0 5.258 13H.75a.75.75 0 0 1-.75-.75Zm7.251 10.324.004-5.073-.002-2.253A2.25 2.25 0 0 0 5.003 2.5H1.5v9h3.757a3.75 3.75 0 0 1 1.994.574ZM8.755 4.75l-.004 7.322a3.752 3.752 0 0 1 1.992-.572H14.5v-9h-3.495a2.25 2.25 0 0 0-2.25 2.25Z"/></symbol>
+    <symbol id="i-gear" viewBox="0 0 16 16"><path d="M8 0a8.2 8.2 0 0 1 .701.031C9.444.095 9.99.645 10.16 1.29l.288 1.107c.018.066.079.158.212.224.231.114.454.243.668.386.123.082.233.09.299.071l1.103-.303c.644-.176 1.392.021 1.82.63.27.385.506.792.704 1.218.315.675.111 1.422-.364 1.891l-.814.806c-.049.048-.098.147-.088.294.016.257.016.515 0 .772-.01.147.038.246.088.294l.814.806c.475.469.679 1.216.364 1.891a7.977 7.977 0 0 1-.704 1.217c-.428.61-1.176.807-1.82.63l-1.102-.302c-.067-.019-.177-.011-.3.071a5.909 5.909 0 0 1-.668.386c-.133.066-.194.158-.211.224l-.29 1.106c-.168.646-.715 1.196-1.458 1.26a8.006 8.006 0 0 1-1.402 0c-.743-.064-1.289-.614-1.458-1.26l-.289-1.106c-.018-.066-.079-.158-.212-.224a5.738 5.738 0 0 1-.668-.386c-.123-.082-.233-.09-.299-.071l-1.103.303c-.644.176-1.392-.021-1.82-.63a8.12 8.12 0 0 1-.704-1.218c-.315-.675-.111-1.422.363-1.891l.815-.806c.05-.048.098-.147.088-.294a6.214 6.214 0 0 1 0-.772c.01-.147-.038-.246-.088-.294l-.815-.806C.635 6.045.431 5.298.746 4.623a7.92 7.92 0 0 1 .704-1.217c.428-.61 1.176-.807 1.82-.63l1.102.302c.067.019.177.011.3-.071.214-.143.437-.272.668-.386.133-.066.194-.158.211-.224l.29-1.106C6.009.645 6.556.095 7.299.03 7.53.01 7.764 0 8 0Zm-.571 1.525c-.036.003-.108.036-.137.146l-.289 1.105c-.147.561-.549.967-.998 1.189-.173.086-.34.183-.5.29-.417.278-.97.423-1.529.27l-1.103-.303c-.109-.03-.175.016-.195.045-.22.312-.412.644-.573.99-.014.031-.021.11.059.19l.815.806c.411.406.562.957.53 1.456a4.709 4.709 0 0 0 0 .582c.032.499-.119 1.05-.53 1.456l-.815.806c-.081.08-.073.159-.059.19.162.346.353.677.573.989.02.03.085.076.195.046l1.102-.303c.56-.153 1.113-.008 1.53.27.161.107.328.204.501.29.447.222.85.629.997 1.189l.289 1.105c.029.109.101.143.137.146a6.6 6.6 0 0 0 1.142 0c.036-.003.108-.036.137-.146l.289-1.105c.147-.561.549-.967.998-1.189.173-.086.34-.183.5-.29.417-.278.97-.423 1.529-.27l1.103.303c.109.029.175-.016.195-.045.22-.313.411-.644.573-.99.014-.031.021-.11-.059-.19l-.815-.806c-.411-.406-.562-.957-.53-1.456a4.709 4.709 0 0 0 0-.582c-.032-.499.119-1.05.53-1.456l.815-.806c.081-.08.073-.159.059-.19a6.464 6.464 0 0 0-.573-.989c-.02-.03-.085-.076-.195-.046l-1.102.303c-.56.153-1.113.008-1.53-.27a4.44 4.44 0 0 0-.501-.29c-.447-.222-.85-.629-.997-1.189l-.289-1.105c-.029-.11-.101-.143-.137-.146a6.6 6.6 0 0 0-1.142 0ZM11 8a3 3 0 1 1-6 0 3 3 0 0 1 6 0ZM9.5 8a1.5 1.5 0 1 0-3.001.001A1.5 1.5 0 0 0 9.5 8Z"/></symbol>
+    <symbol id="i-sync" viewBox="0 0 16 16"><path d="M1.705 8.005a.75.75 0 0 1 .834.656 5.5 5.5 0 0 0 9.592 2.97l-1.204-1.204a.25.25 0 0 1 .177-.427h3.646a.25.25 0 0 1 .25.25v3.646a.25.25 0 0 1-.427.177l-1.38-1.38A7.002 7.002 0 0 1 1.05 8.84a.75.75 0 0 1 .656-.834ZM8 2.5a5.487 5.487 0 0 0-4.131 1.869l1.204 1.204A.25.25 0 0 1 4.896 6H1.25A.25.25 0 0 1 1 5.75V2.104a.25.25 0 0 1 .427-.177l1.38 1.38A7.002 7.002 0 0 1 14.95 7.16a.75.75 0 0 1-1.49.178A5.5 5.5 0 0 0 8 2.5Z"/></symbol>
+    <symbol id="i-thumbsup" viewBox="0 0 16 16"><path d="M8.347.631A.75.75 0 0 1 9.123.26l.238.04a3.25 3.25 0 0 1 2.591 4.098L11.494 6h.665a3.25 3.25 0 0 1 3.118 4.167l-1.135 3.859A2.751 2.751 0 0 1 11.503 16H6.586a3.75 3.75 0 0 1-2.184-.702A1.75 1.75 0 0 1 3 16H1.75A1.75 1.75 0 0 1 0 14.25v-6.5C0 6.784.784 6 1.75 6h3.417a.25.25 0 0 0 .217-.127ZM4.75 13.649l.396.33c.404.337.914.521 1.44.521h4.917a1.25 1.25 0 0 0 1.2-.897l1.135-3.859A1.75 1.75 0 0 0 12.159 7.5H10.5a.75.75 0 0 1-.721-.956l.731-2.558a1.75 1.75 0 0 0-1.127-2.14L6.69 6.611a1.75 1.75 0 0 1-1.523.889H4.75ZM3.25 7.5h-1.5a.25.25 0 0 0-.25.25v6.5c0 .138.112.25.25.25H3a.25.25 0 0 0 .25-.25Z"/></symbol>
+    <symbol id="i-thumbsdown" viewBox="0 0 16 16"><path d="M7.653 15.369a.75.75 0 0 1-.776.371l-.238-.04a3.25 3.25 0 0 1-2.591-4.099L4.506 10h-.665A3.25 3.25 0 0 1 .723 5.833l1.135-3.859A2.75 2.75 0 0 1 4.482 0H9.43c.78.003 1.538.25 2.168.702A1.752 1.752 0 0 1 12.989 0h1.272A1.75 1.75 0 0 1 16 1.75v6.5A1.75 1.75 0 0 1 14.25 10h-3.417a.25.25 0 0 0-.217.127ZM11.25 2.351l-.396-.33a2.248 2.248 0 0 0-1.44-.521H4.496a1.25 1.25 0 0 0-1.199.897L2.162 6.256A1.75 1.75 0 0 0 3.841 8.5H5.5a.75.75 0 0 1 .721.956l-.731 2.558a1.75 1.75 0 0 0 1.127 2.14L9.31 9.389a1.75 1.75 0 0 1 1.523-.889h.417Zm1.5 6.149h1.5a.25.25 0 0 0 .25-.25v-6.5a.25.25 0 0 0-.25-.25H13a.25.25 0 0 0-.25.25Z"/></symbol>
+    <symbol id="i-alert" viewBox="0 0 16 16"><path d="M6.457 1.047c.659-1.234 2.427-1.234 3.086 0l6.082 11.378A1.75 1.75 0 0 1 14.082 15H1.918a1.75 1.75 0 0 1-1.543-2.575Zm1.763.707a.25.25 0 0 0-.44 0L1.698 13.132a.25.25 0 0 0 .22.368h12.164a.25.25 0 0 0 .22-.368Zm.53 3.996v2.5a.75.75 0 0 1-1.5 0v-2.5a.75.75 0 0 1 1.5 0ZM9 11a1 1 0 1 1-2 0 1 1 0 0 1 2 0Z"/></symbol>
+    <symbol id="i-info" viewBox="0 0 16 16"><path d="M0 8a8 8 0 1 1 16 0A8 8 0 0 1 0 8Zm8-6.5a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13ZM6.5 7.75A.75.75 0 0 1 7.25 7h1a.75.75 0 0 1 .75.75v2.75h.25a.75.75 0 0 1 0 1.5h-2a.75.75 0 0 1 0-1.5h.25v-2h-.25a.75.75 0 0 1-.75-.75ZM8 6a1 1 0 1 1 0-2 1 1 0 0 1 0 2Z"/></symbol>
+    <symbol id="i-check-circle" viewBox="0 0 16 16"><path d="M0 8a8 8 0 1 1 16 0A8 8 0 0 1 0 8Zm1.5 0a6.5 6.5 0 1 0 13 0 6.5 6.5 0 0 0-13 0Zm10.28-1.72-4.5 4.5a.75.75 0 0 1-1.06 0l-2-2a.751.751 0 0 1 .018-1.042.751.751 0 0 1 1.042-.018l1.47 1.47 3.97-3.97a.751.751 0 0 1 1.042.018.751.751 0 0 1 .018 1.042Z"/></symbol>
+    <symbol id="i-check" viewBox="0 0 16 16"><path d="M13.78 4.22a.75.75 0 0 1 0 1.06l-7.25 7.25a.75.75 0 0 1-1.06 0L2.22 9.28a.751.751 0 0 1 .018-1.042.751.751 0 0 1 1.042-.018L6 10.94l6.72-6.72a.75.75 0 0 1 1.06 0Z"/></symbol>
+    <symbol id="i-sun" viewBox="0 0 16 16"><path d="M8 12a4 4 0 1 1 0-8 4 4 0 0 1 0 8Zm0-1.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5Zm5.657-8.157a.75.75 0 0 1 0 1.061l-1.061 1.06a.749.749 0 0 1-1.275-.326.749.749 0 0 1 .215-.734l1.06-1.06a.75.75 0 0 1 1.06 0Zm-9.193 9.193a.75.75 0 0 1 0 1.06l-1.06 1.061a.75.75 0 1 1-1.061-1.06l1.06-1.061a.75.75 0 0 1 1.061 0ZM8 0a.75.75 0 0 1 .75.75v1.5a.75.75 0 0 1-1.5 0V.75A.75.75 0 0 1 8 0ZM3 8a.75.75 0 0 1-.75.75H.75a.75.75 0 0 1 0-1.5h1.5A.75.75 0 0 1 3 8Zm13 0a.75.75 0 0 1-.75.75h-1.5a.75.75 0 0 1 0-1.5h1.5A.75.75 0 0 1 16 8Zm-8 5a.75.75 0 0 1 .75.75v1.5a.75.75 0 0 1-1.5 0v-1.5A.75.75 0 0 1 8 13Zm3.536-1.464a.75.75 0 0 1 1.06 0l1.061 1.06a.75.75 0 0 1-1.06 1.061l-1.061-1.06a.75.75 0 0 1 0-1.061ZM2.343 2.343a.75.75 0 0 1 1.061 0l1.06 1.061a.751.751 0 0 1-.018 1.042.751.751 0 0 1-1.042.018l-1.06-1.06a.75.75 0 0 1 0-1.06Z"/></symbol>
+    <symbol id="i-moon" viewBox="0 0 16 16"><path d="M9.598 1.591a.749.749 0 0 1 .785-.175 7.001 7.001 0 1 1-8.967 8.967.75.75 0 0 1 .961-.96 5.5 5.5 0 0 0 7.046-7.046.75.75 0 0 1 .175-.786Zm1.616 1.945a7 7 0 0 1-7.678 7.678 5.499 5.499 0 1 0 7.678-7.678Z"/></symbol>
+    <symbol id="i-inbox" viewBox="0 0 16 16"><path d="M2.8 2.06A1.75 1.75 0 0 1 4.41 1h7.18c.7 0 1.333.417 1.61 1.06l2.74 6.395c.04.093.06.194.06.295v4.5A1.75 1.75 0 0 1 14.25 15H1.75A1.75 1.75 0 0 1 0 13.25v-4.5c0-.101.02-.202.06-.295Zm1.61.44a.25.25 0 0 0-.23.152L1.887 8H4.75a.75.75 0 0 1 .6.3L6.625 10h2.75l1.275-1.7a.75.75 0 0 1 .6-.3h2.863L11.82 2.652a.25.25 0 0 0-.23-.152Zm10.09 7h-2.875l-1.275 1.7a.75.75 0 0 1-.6.3h-3.5a.75.75 0 0 1-.6-.3L4.375 9.5H1.5v3.75c0 .138.112.25.25.25h12.5a.25.25 0 0 0 .25-.25Z"/></symbol>
+    <symbol id="i-bell-slash" viewBox="0 0 16 16"><path d="m4.182 4.31.016.011 10.104 7.316.013.01 1.375.996a.75.75 0 1 1-.88 1.214L13.626 13H2.518a1.516 1.516 0 0 1-1.263-2.36l1.703-2.554A.255.255 0 0 0 3 7.947V5.305L.31 3.357a.75.75 0 1 1 .88-1.214Zm7.373 7.19L4.5 6.391v1.556c0 .346-.102.683-.294.97l-1.703 2.556a.017.017 0 0 0-.003.01c0 .005.002.009.005.012l.006.004.007.001ZM8 1.5c-.997 0-1.895.416-2.534 1.086A.75.75 0 1 1 4.38 1.55 5 5 0 0 1 13 5v2.373a.75.75 0 0 1-1.5 0V5A3.5 3.5 0 0 0 8 1.5ZM8 16a2 2 0 0 1-1.985-1.75c-.017-.137.097-.25.235-.25h3.5c.138 0 .252.113.235.25A2 2 0 0 1 8 16Z"/></symbol>
+    <symbol id="i-eye" viewBox="0 0 16 16"><path d="M8 2c1.981 0 3.671.992 4.933 2.078 1.27 1.091 2.187 2.345 2.637 3.023a1.62 1.62 0 0 1 0 1.798c-.45.678-1.367 1.932-2.637 3.023C11.67 13.008 9.981 14 8 14c-1.981 0-3.671-.992-4.933-2.078C1.797 10.83.88 9.576.43 8.898a1.62 1.62 0 0 1 0-1.798c.45-.677 1.367-1.931 2.637-3.022C4.33 2.992 6.019 2 8 2ZM1.679 7.932a.12.12 0 0 0 0 .136c.411.622 1.241 1.75 2.366 2.717C5.176 11.758 6.527 12.5 8 12.5c1.473 0 2.825-.742 3.955-1.715 1.124-.967 1.954-2.096 2.366-2.717a.12.12 0 0 0 0-.136c-.412-.621-1.242-1.75-2.366-2.717C10.824 4.242 9.473 3.5 8 3.5c-1.473 0-2.825.742-3.955 1.715-1.124.967-1.954 2.096-2.366 2.717ZM8 10a2 2 0 1 1-.001-3.999A2 2 0 0 1 8 10Z"/></symbol>
+    <symbol id="i-eye-closed" viewBox="0 0 16 16"><path d="M.143 2.31a.75.75 0 0 1 1.047-.167l14.5 10.5a.75.75 0 1 1-.88 1.214l-2.248-1.628C11.346 13.19 9.792 14 8 14c-1.981 0-3.67-.992-4.933-2.078C1.797 10.832.88 9.577.43 8.9a1.619 1.619 0 0 1 0-1.797c.353-.533.995-1.42 1.868-2.305L.31 3.357A.75.75 0 0 1 .143 2.31Zm1.536 5.622A.12.12 0 0 0 1.657 8c0 .021.006.045.022.068.412.621 1.242 1.75 2.366 2.717C5.175 11.758 6.527 12.5 8 12.5c1.195 0 2.31-.488 3.29-1.191L9.063 9.695A2 2 0 0 1 6.058 7.52L3.529 5.688a14.207 14.207 0 0 0-1.85 2.244ZM8 3.5c-.516 0-1.017.09-1.499.251a.75.75 0 1 1-.473-1.423A6.207 6.207 0 0 1 8 2c1.981 0 3.67.992 4.933 2.078 1.27 1.091 2.187 2.345 2.637 3.023a1.62 1.62 0 0 1 0 1.798c-.11.166-.248.365-.41.587a.75.75 0 1 1-1.21-.887c.148-.201.272-.382.371-.53a.119.119 0 0 0 0-.137c-.412-.621-1.242-1.75-2.366-2.717C10.825 4.242 9.473 3.5 8 3.5Z"/></symbol>
+    <symbol id="i-play" viewBox="0 0 16 16"><path d="M8 0a8 8 0 1 1 0 16A8 8 0 0 1 8 0ZM1.5 8a6.5 6.5 0 1 0 13 0 6.5 6.5 0 0 0-13 0Zm4.879-2.773 4.264 2.559a.25.25 0 0 1 0 .428l-4.264 2.559A.25.25 0 0 1 6 10.559V5.442a.25.25 0 0 1 .379-.215Z"/></symbol>
+    <symbol id="i-pause" viewBox="0 0 16 16"><path d="M5 2h1a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1Zm5 0h1a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1h-1a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1Z"/></symbol>
+    <symbol id="i-download" viewBox="0 0 16 16"><path d="M2.75 14A1.75 1.75 0 0 1 1 12.25v-2.5a.75.75 0 0 1 1.5 0v2.5c0 .138.112.25.25.25h10.5a.25.25 0 0 0 .25-.25v-2.5a.75.75 0 0 1 1.5 0v2.5A1.75 1.75 0 0 1 13.25 14Z"/><path d="M7.25 7.689V2a.75.75 0 0 1 1.5 0v5.689l1.97-1.969a.749.749 0 1 1 1.06 1.06l-3.25 3.25a.749.749 0 0 1-1.06 0L4.22 6.78a.749.749 0 1 1 1.06-1.06l1.97 1.969Z"/></symbol>
+    <symbol id="i-link-external" viewBox="0 0 16 16"><path d="M3.75 2h3.5a.75.75 0 0 1 0 1.5h-3.5a.25.25 0 0 0-.25.25v8.5c0 .138.112.25.25.25h8.5a.25.25 0 0 0 .25-.25v-3.5a.75.75 0 0 1 1.5 0v3.5A1.75 1.75 0 0 1 12.25 14h-8.5A1.75 1.75 0 0 1 2 12.25v-8.5C2 2.784 2.784 2 3.75 2Zm6.854-1h4.146a.25.25 0 0 1 .25.25v4.146a.25.25 0 0 1-.427.177L13.03 4.03 9.28 7.78a.751.751 0 0 1-1.042-.018.751.751 0 0 1-.018-1.042l3.75-3.75-1.543-1.543A.25.25 0 0 1 10.604 1Z"/></symbol>
+    <symbol id="i-x" viewBox="0 0 16 16"><path d="M3.72 3.72a.75.75 0 0 1 1.06 0L8 6.94l3.22-3.22a.749.749 0 0 1 1.275.326.749.749 0 0 1-.215.734L9.06 8l3.22 3.22a.749.749 0 0 1-.326 1.275.749.749 0 0 1-.734-.215L8 9.06l-3.22 3.22a.751.751 0 0 1-1.042-.018.751.751 0 0 1-.018-1.042L6.94 8 3.72 4.78a.75.75 0 0 1 0-1.06Z"/></symbol>
+    <symbol id="i-cpu" viewBox="0 0 16 16"><path d="M6.5.75V2h3V.75a.75.75 0 0 1 1.5 0V2h1.25c.966 0 1.75.784 1.75 1.75V5h1.25a.75.75 0 0 1 0 1.5H14v3h1.25a.75.75 0 0 1 0 1.5H14v1.25A1.75 1.75 0 0 1 12.25 14H11v1.25a.75.75 0 0 1-1.5 0V14h-3v1.25a.75.75 0 0 1-1.5 0V14H3.75A1.75 1.75 0 0 1 2 12.25V11H.75a.75.75 0 0 1 0-1.5H2v-3H.75a.75.75 0 0 1 0-1.5H2V3.75C2 2.784 2.784 2 3.75 2H5V.75a.75.75 0 0 1 1.5 0Zm5.75 11.75a.25.25 0 0 0 .25-.25v-8.5a.25.25 0 0 0-.25-.25h-8.5a.25.25 0 0 0-.25.25v8.5c0 .138.112.25.25.25ZM5.75 5h4.5a.75.75 0 0 1 .75.75v4.5a.75.75 0 0 1-.75.75h-4.5a.75.75 0 0 1-.75-.75v-4.5A.75.75 0 0 1 5.75 5Zm.75 4.5h3v-3h-3Z"/></symbol>
+    <symbol id="i-heart" viewBox="0 0 16 16"><path d="m8 14.25.345.666a.75.75 0 0 1-.69 0l-.008-.004-.018-.01a7.152 7.152 0 0 1-.31-.17 22.055 22.055 0 0 1-3.434-2.414C2.045 10.731 0 8.35 0 5.5 0 2.836 2.086 1 4.25 1 5.797 1 7.153 1.802 8 3.02 8.847 1.802 10.203 1 11.75 1 13.914 1 16 2.836 16 5.5c0 2.85-2.045 5.231-3.885 6.818a22.066 22.066 0 0 1-3.744 2.584l-.018.01-.006.003h-.002ZM4.25 2.5c-1.336 0-2.75 1.164-2.75 3 0 2.15 1.58 4.144 3.365 5.682A20.58 20.58 0 0 0 8 13.393a20.58 20.58 0 0 0 3.135-2.211C12.92 9.644 14.5 7.65 14.5 5.5c0-1.836-1.414-3-2.75-3-1.373 0-2.609.986-3.029 2.456a.749.749 0 0 1-1.442 0C6.859 3.486 5.623 2.5 4.25 2.5Z"/></symbol>
+    <symbol id="i-device-mobile" viewBox="0 0 16 16"><path d="M3.75 0h8.5C13.216 0 14 .784 14 1.75v12.5A1.75 1.75 0 0 1 12.25 16h-8.5A1.75 1.75 0 0 1 2 14.25V1.75C2 .784 2.784 0 3.75 0ZM3.5 1.75v12.5c0 .138.112.25.25.25h8.5a.25.25 0 0 0 .25-.25V1.75a.25.25 0 0 0-.25-.25h-8.5a.25.25 0 0 0-.25.25ZM8 13a1 1 0 1 1 0-2 1 1 0 0 1 0 2Z"/></symbol>
+    <symbol id="i-comment" viewBox="0 0 16 16"><path d="M1 2.75C1 1.784 1.784 1 2.75 1h10.5c.966 0 1.75.784 1.75 1.75v7.5A1.75 1.75 0 0 1 13.25 12H9.06l-2.573 2.573A1.458 1.458 0 0 1 4 13.543V12H2.75A1.75 1.75 0 0 1 1 10.25Zm1.75-.25a.25.25 0 0 0-.25.25v7.5c0 .138.112.25.25.25h2a.75.75 0 0 1 .75.75v2.19l2.72-2.72a.749.749 0 0 1 .53-.22h4.5a.25.25 0 0 0 .25-.25v-7.5a.25.25 0 0 0-.25-.25Z"/></symbol>
+  </svg>
+
+  <!-- ============ Global header ============ -->
+  <header class="app-header">
+    <div class="app-header-inner">
+      <a class="brand" href="./">
+        <svg class="octicon brand-mark" aria-hidden="true"><use href="#i-shield"></use></svg>
+        <span class="brand-name">SafeSpeak</span>
+      </a>
+      <span class="brand-sep" aria-hidden="true">/</span>
+      <span class="brand-repo">Hate Speech Detection</span>
+      <div class="header-right">
+        <span class="model-pill"><span class="dot"></span> Decision Tree · loaded</span>
+        <button type="button" class="btn icon-btn" id="theme-toggle" aria-label="Toggle colour theme">
+          <svg class="octicon" aria-hidden="true"><use href="#i-moon"></use></svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- ============ Underline navigation ============ -->
+  <nav class="underline-nav" aria-label="Main navigation">
+    <div class="underline-nav-inner">
+      <button class="nav-item active" data-tab="dashboard"><svg class="octicon" aria-hidden="true"><use href="#i-graph"></use></svg>Dashboard</button>
+      <button class="nav-item" data-tab="monitor"><svg class="octicon" aria-hidden="true"><use href="#i-pulse"></use></svg>Live Monitor</button>
+      <button class="nav-item" data-tab="alerts"><svg class="octicon" aria-hidden="true"><use href="#i-bell"></use></svg>Alerts <span class="badge" id="alerts-badge">0</span></button>
+      <button class="nav-item" data-tab="reviews"><svg class="octicon" aria-hidden="true"><use href="#i-checklist"></use></svg>Review Queue <span class="badge subtle" id="reviews-badge">0</span></button>
+      <button class="nav-item" data-tab="feedback"><svg class="octicon" aria-hidden="true"><use href="#i-comment-discussion"></use></svg>Feedback</button>
+      <button class="nav-item" data-tab="reports"><svg class="octicon" aria-hidden="true"><use href="#i-report"></use></svg>Reports &amp; Advocacy</button>
+      <button class="nav-item" data-tab="learn"><svg class="octicon" aria-hidden="true"><use href="#i-book"></use></svg>Learn</button>
+      <button class="nav-item" data-tab="settings"><svg class="octicon" aria-hidden="true"><use href="#i-gear"></use></svg>Settings</button>
+    </div>
+  </nav>
+
+  <!-- ============ Main ============ -->
+  <main class="main">
+    <div class="disclaimer flash flash-attention" id="disclaimer-bar">
+      <svg class="octicon" aria-hidden="true"><use href="#i-info"></use></svg>
+      <span><strong>Educational prototype:</strong> predictions can be wrong and are meant to support — not replace — human moderators. Flagged text may be hidden according to your settings.</span>
+    </div>
+
+    <!-- ============ DASHBOARD ============ -->
+    <section class="tab-panel active" id="tab-dashboard">
+      <div class="page-head">
+        <div class="page-head-text">
+          <h1>Dashboard</h1>
+          <p>Analyse messages, monitor a simulated public feed and review what the AI flags.</p>
+        </div>
+        <div class="page-head-actions">
+          <button class="btn ghost" id="refresh-all-btn"><svg class="octicon" aria-hidden="true"><use href="#i-sync"></use></svg>Refresh</button>
         </div>
       </div>
 
-      <nav class="nav" aria-label="Main navigation">
-        <button class="nav-item active" data-tab="dashboard"><span class="nav-ico">◉</span> Dashboard</button>
-        <button class="nav-item" data-tab="monitor"><span class="nav-ico">◎</span> Live Monitor</button>
-        <button class="nav-item" data-tab="alerts"><span class="nav-ico">⚑</span> Alerts <span class="badge" id="alerts-badge">0</span></button>
-        <button class="nav-item" data-tab="reviews"><span class="nav-ico">☑</span> Review Queue <span class="badge subtle" id="reviews-badge">0</span></button>
-        <button class="nav-item" data-tab="feedback"><span class="nav-ico">✦</span> Feedback</button>
-        <button class="nav-item" data-tab="reports"><span class="nav-ico">➤</span> Reports &amp; Advocacy</button>
-        <button class="nav-item" data-tab="learn"><span class="nav-ico">✎</span> Learn</button>
-        <button class="nav-item" data-tab="settings"><span class="nav-ico">⚙</span> Settings</button>
-      </nav>
-
-      <div class="sidebar-foot">
-        <div class="model-pill"><span class="dot"></span> Decision Tree · loaded</div>
-        <p>CBSE AI Projects Cookbook<br>Project 4 · SDG 3</p>
-      </div>
-    </aside>
-
-    <!-- Main -->
-    <main class="main">
-      <div class="disclaimer" id="disclaimer-bar">
-        <strong>Educational prototype:</strong> predictions can be wrong and are meant to support — not replace — human moderators. Flagged text may be hidden according to your settings.
+      <div class="stat-grid">
+        <div class="stat-card"><div class="stat-label">Texts analysed</div><div class="stat-value" id="stat-total">0</div><div class="stat-note">all sources</div></div>
+        <div class="stat-card"><div class="stat-label">Flagged</div><div class="stat-value" id="stat-flagged">0</div><div class="stat-note" id="stat-flagged-note">0% of analysed</div></div>
+        <div class="stat-card warn"><div class="stat-label">New alerts</div><div class="stat-value" id="stat-pending-alerts">0</div><div class="stat-note">awaiting acknowledgement</div></div>
+        <div class="stat-card info"><div class="stat-label">Pending reviews</div><div class="stat-value" id="stat-pending-reviews">0</div><div class="stat-note">human decision needed</div></div>
+        <div class="stat-card ok"><div class="stat-label">Feedback agreement</div><div class="stat-value" id="stat-agreement">—</div><div class="stat-note" id="stat-agreement-note">no feedback yet</div></div>
       </div>
 
-      <!-- ============ DASHBOARD ============ -->
-      <section class="tab-panel active" id="tab-dashboard">
-        <div class="page-head">
-          <div>
-            <h1>Dashboard</h1>
-            <p>Analyse messages, monitor a simulated public feed and review what the AI flags.</p>
+      <div class="grid-2">
+        <div class="card analyzer-card">
+          <div class="card-head">
+            <h2>Analyse a message</h2>
+            <span class="chip">Feature 1 · Accessing the tool</span>
           </div>
-          <button class="btn ghost" id="refresh-all-btn">↻ Refresh</button>
-        </div>
-
-        <div class="stat-grid">
-          <div class="stat-card"><div class="stat-label">Texts analysed</div><div class="stat-value" id="stat-total">0</div><div class="stat-note">all sources</div></div>
-          <div class="stat-card"><div class="stat-label">Flagged</div><div class="stat-value" id="stat-flagged">0</div><div class="stat-note" id="stat-flagged-note">0% of analysed</div></div>
-          <div class="stat-card warn"><div class="stat-label">New alerts</div><div class="stat-value" id="stat-pending-alerts">0</div><div class="stat-note">awaiting acknowledgement</div></div>
-          <div class="stat-card info"><div class="stat-label">Pending reviews</div><div class="stat-value" id="stat-pending-reviews">0</div><div class="stat-note">human decision needed</div></div>
-          <div class="stat-card ok"><div class="stat-label">Feedback agreement</div><div class="stat-value" id="stat-agreement">—</div><div class="stat-note" id="stat-agreement-note">no feedback yet</div></div>
-        </div>
-
-        <div class="grid-2">
-          <div class="card analyzer-card">
-            <div class="card-head">
-              <h2>Analyse a message</h2>
-              <span class="chip">Feature 1 · Accessing the tool</span>
-            </div>
+          <div class="card-body">
             <label class="sr-only" for="analyze-text">Text to analyse</label>
             <textarea id="analyze-text" rows="4" maxlength="5000" placeholder="Type or paste a message, tweet or comment…"></textarea>
             <div class="row between wrap gap">
@@ -77,47 +130,50 @@
               </div>
               <button class="btn primary" id="analyze-btn">Analyse text</button>
             </div>
-            <div id="analyze-error" class="error-box hidden"></div>
+            <div id="analyze-error" class="error-box flash flash-danger hidden"></div>
             <div id="analyze-result" class="result hidden"></div>
           </div>
-
-          <div class="card">
-            <div class="card-head">
-              <h2>Recent activity</h2>
-              <span class="muted small">latest 8 analyses</span>
-            </div>
-            <div id="recent-list" class="list"><div class="empty">No analyses yet. Try the analyser or start the live monitor.</div></div>
-          </div>
-        </div>
-      </section>
-
-      <!-- ============ LIVE MONITOR ============ -->
-      <section class="tab-panel" id="tab-monitor">
-        <div class="page-head">
-          <div>
-            <h1>Live Monitor</h1>
-            <p>Watch a simulated public feed pass through the model in near real-time.</p>
-          </div>
-          <div class="row gap">
-            <button class="btn primary" id="monitor-toggle-btn">▶ Start monitoring</button>
-            <button class="btn ghost" id="monitor-reset-btn">Reset</button>
-          </div>
         </div>
 
-        <div class="notice">
-          <strong>Simulation notice:</strong> This demo replays a curated sample feed (<code>app/data/live_feed.json</code>) to show how real-time monitoring would work. No live social-media account is connected.
-        </div>
-
-        <div class="monitor-grid">
-          <div class="card">
-            <div class="card-head">
-              <h2>Incoming feed</h2>
-              <span class="live-indicator" id="live-indicator"><span class="dot"></span> Idle</span>
-            </div>
-            <div id="monitor-feed" class="feed-list"><div class="empty">Press “Start monitoring” to stream posts through the detector.</div></div>
+        <div class="card flush">
+          <div class="card-head">
+            <h2>Recent activity</h2>
+            <span class="muted small">latest 8 analyses</span>
           </div>
-          <div class="card side-card">
-            <h2>Session summary</h2>
+          <div id="recent-list" class="list"><div class="empty"><svg class="octicon" aria-hidden="true"><use href="#i-inbox"></use></svg><span>No analyses yet. Try the analyser or start the live monitor.</span></div></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ LIVE MONITOR ============ -->
+    <section class="tab-panel" id="tab-monitor">
+      <div class="page-head">
+        <div class="page-head-text">
+          <h1>Live Monitor</h1>
+          <p>Watch a simulated public feed pass through the model in near real-time.</p>
+        </div>
+        <div class="page-head-actions row gap">
+          <button class="btn primary" id="monitor-toggle-btn"><svg class="octicon" aria-hidden="true"><use href="#i-play"></use></svg>Start monitoring</button>
+          <button class="btn ghost" id="monitor-reset-btn"><svg class="octicon" aria-hidden="true"><use href="#i-sync"></use></svg>Reset</button>
+        </div>
+      </div>
+
+      <div class="notice flash flash-accent">
+        <svg class="octicon" aria-hidden="true"><use href="#i-info"></use></svg>
+        <span><strong>Simulation notice:</strong> This demo replays a curated sample feed (<code>app/data/live_feed.json</code>) to show how real-time monitoring would work. No live social-media account is connected.</span>
+      </div>
+
+      <div class="monitor-grid">
+        <div class="card flush">
+          <div class="card-head">
+            <h2>Incoming feed</h2>
+            <span class="live-indicator" id="live-indicator"><span class="dot"></span> Idle</span>
+          </div>
+          <div id="monitor-feed" class="feed-list"><div class="empty"><svg class="octicon" aria-hidden="true"><use href="#i-pulse"></use></svg><span>Press “Start monitoring” to stream posts through the detector.</span></div></div>
+        </div>
+        <div class="card side-card">
+          <div class="card-head"><h2>Session summary</h2></div>
+          <div class="card-body">
             <div class="mini-stats">
               <div><span class="mini-value" id="monitor-processed">0</span><span class="mini-label">processed</span></div>
               <div><span class="mini-value danger" id="monitor-flagged">0</span><span class="mini-label">flagged</span></div>
@@ -134,78 +190,91 @@
             <p class="muted small">Adjust sensitivity and monitored categories in <button class="link-btn" data-goto="settings">Settings</button>.</p>
           </div>
         </div>
-      </section>
+      </div>
+    </section>
 
-      <!-- ============ ALERTS ============ -->
-      <section class="tab-panel" id="tab-alerts">
-        <div class="page-head">
-          <div>
-            <h1>Alerts</h1>
-            <p>Flagged content that crossed your monitoring threshold.</p>
-          </div>
-          <button class="btn ghost" id="ack-all-btn">Acknowledge all new</button>
+    <!-- ============ ALERTS ============ -->
+    <section class="tab-panel" id="tab-alerts">
+      <div class="page-head">
+        <div class="page-head-text">
+          <h1>Alerts</h1>
+          <p>Flagged content that crossed your monitoring threshold.</p>
         </div>
-        <div class="filter-row" id="alert-filters">
-          <button class="filter-btn active" data-status="all">All</button>
-          <button class="filter-btn" data-status="new">New</button>
-          <button class="filter-btn" data-status="acknowledged">Acknowledged</button>
-          <button class="filter-btn" data-status="reviewed">Reviewed</button>
-          <button class="filter-btn" data-status="dismissed">Dismissed</button>
+        <div class="page-head-actions">
+          <button class="btn ghost" id="ack-all-btn"><svg class="octicon" aria-hidden="true"><use href="#i-check"></use></svg>Acknowledge all new</button>
         </div>
-        <div id="alerts-list" class="list"><div class="empty">No alerts yet.</div></div>
-      </section>
+      </div>
+      <div class="filter-row" id="alert-filters" role="group" aria-label="Filter alerts by status">
+        <button class="filter-btn active" data-status="all">All</button>
+        <button class="filter-btn" data-status="new">New</button>
+        <button class="filter-btn" data-status="acknowledged">Acknowledged</button>
+        <button class="filter-btn" data-status="reviewed">Reviewed</button>
+        <button class="filter-btn" data-status="dismissed">Dismissed</button>
+      </div>
+      <div class="card flush">
+        <div class="card-head">
+          <h2>Alerts</h2>
+          <span class="muted small">newest first</span>
+        </div>
+        <div id="alerts-list" class="list"><div class="empty"><svg class="octicon" aria-hidden="true"><use href="#i-bell-slash"></use></svg><span>No alerts yet.</span></div></div>
+      </div>
+    </section>
 
-      <!-- ============ REVIEW QUEUE ============ -->
-      <section class="tab-panel" id="tab-reviews">
-        <div class="page-head">
-          <div>
-            <h1>Review Queue &amp; Decisions</h1>
-            <p>Check flagged content, give feedback on the prediction and record the moderation decision.</p>
-          </div>
+    <!-- ============ REVIEW QUEUE ============ -->
+    <section class="tab-panel" id="tab-reviews">
+      <div class="page-head">
+        <div class="page-head-text">
+          <h1>Review Queue &amp; Decisions</h1>
+          <p>Check flagged content, give feedback on the prediction and record the moderation decision.</p>
         </div>
-        <div class="notice">
-          <strong>Human-in-the-loop:</strong> Review each flagged item before acting. “Incorrect” feedback helps measure the model's real-world accuracy.
+      </div>
+      <div class="notice flash flash-accent">
+        <svg class="octicon" aria-hidden="true"><use href="#i-info"></use></svg>
+        <span><strong>Human-in-the-loop:</strong> Review each flagged item before acting. “Incorrect” feedback helps measure the model's real-world accuracy.</span>
+      </div>
+      <div class="grid-2 reviews-layout">
+        <div id="review-queue" class="stack"><div class="empty"><svg class="octicon" aria-hidden="true"><use href="#i-inbox"></use></svg><span>No flagged content yet.</span></div></div>
+        <div class="card flush">
+          <div class="card-head"><h2>Decision history</h2></div>
+          <div id="review-history" class="list"><div class="empty"><svg class="octicon" aria-hidden="true"><use href="#i-checklist"></use></svg><span>No decisions recorded yet.</span></div></div>
         </div>
-        <div class="grid-2 reviews-layout">
-          <div id="review-queue" class="stack"><div class="empty">No flagged content yet.</div></div>
-          <div class="card">
-            <h2>Decision history</h2>
-            <div id="review-history" class="list"><div class="empty">No decisions recorded yet.</div></div>
-          </div>
-        </div>
-      </section>
+      </div>
+    </section>
 
-      <!-- ============ FEEDBACK ============ -->
-      <section class="tab-panel" id="tab-feedback">
-        <div class="page-head">
-          <div>
-            <h1>User Feedback</h1>
-            <p>What users told us about the model's predictions.</p>
-          </div>
+    <!-- ============ FEEDBACK ============ -->
+    <section class="tab-panel" id="tab-feedback">
+      <div class="page-head">
+        <div class="page-head-text">
+          <h1>User Feedback</h1>
+          <p>What users told us about the model's predictions.</p>
         </div>
-        <div class="stat-grid three">
-          <div class="stat-card"><div class="stat-label">Feedback received</div><div class="stat-value" id="fb-total">0</div></div>
-          <div class="stat-card ok"><div class="stat-label">Marked correct</div><div class="stat-value" id="fb-correct">0</div></div>
-          <div class="stat-card warn"><div class="stat-label">Marked incorrect</div><div class="stat-value" id="fb-incorrect">0</div></div>
+      </div>
+      <div class="stat-grid three">
+        <div class="stat-card"><div class="stat-label">Feedback received</div><div class="stat-value" id="fb-total">0</div></div>
+        <div class="stat-card ok"><div class="stat-label">Marked correct</div><div class="stat-value" id="fb-correct">0</div></div>
+        <div class="stat-card warn"><div class="stat-label">Marked incorrect</div><div class="stat-value" id="fb-incorrect">0</div></div>
+      </div>
+      <div class="card flush">
+        <div class="card-head"><h2>Recent feedback</h2></div>
+        <div id="feedback-list" class="list"><div class="empty"><svg class="octicon" aria-hidden="true"><use href="#i-comment"></use></svg><span>No feedback yet. Use the thumbs up/down after analysing a message.</span></div></div>
+      </div>
+    </section>
+
+    <!-- ============ REPORTS & ADVOCACY ============ -->
+    <section class="tab-panel" id="tab-reports">
+      <div class="page-head">
+        <div class="page-head-text">
+          <h1>Reports &amp; Advocacy</h1>
+          <p>Turn detection results into an evidence-backed report you can share with a platform, school or authority.</p>
         </div>
+        <div class="page-head-actions">
+          <a class="btn" href="/api/export/analyses.csv" download><svg class="octicon" aria-hidden="true"><use href="#i-download"></use></svg>Export analyses CSV</a>
+        </div>
+      </div>
+      <div class="grid-2">
         <div class="card">
-          <h2>Recent feedback</h2>
-          <div id="feedback-list" class="list"><div class="empty">No feedback yet. Use the thumbs up/down after analysing a message.</div></div>
-        </div>
-      </section>
-
-      <!-- ============ REPORTS & ADVOCACY ============ -->
-      <section class="tab-panel" id="tab-reports">
-        <div class="page-head">
-          <div>
-            <h1>Reports &amp; Advocacy</h1>
-            <p>Turn detection results into an evidence-backed report you can share with a platform, school or authority.</p>
-          </div>
-          <a class="btn ghost" href="/api/export/analyses.csv" download>⤓ Export analyses CSV</a>
-        </div>
-        <div class="grid-2">
-          <div class="card">
-            <h2>Create an advocacy report</h2>
+          <div class="card-head"><h2>Create an advocacy report</h2></div>
+          <div class="card-body">
             <form id="report-form" class="form">
               <label>Report title
                 <input type="text" id="report-title" required maxlength="200" placeholder="e.g., Weekly hate-speech summary for Class XI project">
@@ -237,9 +306,11 @@
               <button type="submit" class="btn primary">Create report</button>
             </form>
           </div>
-          <div class="stack">
-            <div class="card">
-              <h2>Reporting safely — 6 steps</h2>
+        </div>
+        <div class="stack">
+          <div class="card">
+            <div class="card-head"><h2>Reporting safely — 6 steps</h2></div>
+            <div class="card-body">
               <ol class="steps">
                 <li><strong>Do not engage</strong> with the account or share the content.</li>
                 <li><strong>Capture evidence</strong> (screenshot, URL, date/time).</li>
@@ -249,36 +320,38 @@
                 <li><strong>Escalate</strong> threats to safety to school authorities or the authorities (India: cybercrime.gov.in, 1930, emergency 112).</li>
               </ol>
             </div>
-            <div class="card">
-              <h2>Saved reports</h2>
-              <div id="reports-list" class="list"><div class="empty">No reports created yet.</div></div>
-            </div>
+          </div>
+          <div class="card flush">
+            <div class="card-head"><h2>Saved reports</h2></div>
+            <div id="reports-list" class="list"><div class="empty"><svg class="octicon" aria-hidden="true"><use href="#i-report"></use></svg><span>No reports created yet.</span></div></div>
           </div>
         </div>
-      </section>
+      </div>
+    </section>
 
-      <!-- ============ LEARN ============ -->
-      <section class="tab-panel" id="tab-learn">
-        <div class="page-head">
-          <div>
-            <h1>Educational Resources</h1>
-            <p>Understand hate speech, how this AI works, its limits and how to respond safely.</p>
-          </div>
+    <!-- ============ LEARN ============ -->
+    <section class="tab-panel" id="tab-learn">
+      <div class="page-head">
+        <div class="page-head-text">
+          <h1>Educational Resources</h1>
+          <p>Understand hate speech, how this AI works, its limits and how to respond safely.</p>
         </div>
-        <div id="resources-grid" class="resource-grid"></div>
-      </section>
+      </div>
+      <div id="resources-grid" class="resource-grid"></div>
+    </section>
 
-      <!-- ============ SETTINGS ============ -->
-      <section class="tab-panel" id="tab-settings">
-        <div class="page-head">
-          <div>
-            <h1>Settings</h1>
-            <p>Customise what the monitor flags and how alerts are shown.</p>
-          </div>
+    <!-- ============ SETTINGS ============ -->
+    <section class="tab-panel" id="tab-settings">
+      <div class="page-head">
+        <div class="page-head-text">
+          <h1>Settings</h1>
+          <p>Customise what the monitor flags and how alerts are shown.</p>
         </div>
-        <div class="grid-2">
-          <div class="card">
-            <h2>Sensitivity &amp; categories</h2>
+      </div>
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-head"><h2>Sensitivity &amp; categories</h2></div>
+          <div class="card-body">
             <p class="muted small">A post is flagged when the predicted probability of a monitored category is at or above your threshold. Lower threshold = more sensitive (more alerts, more false positives).</p>
             <div class="preset-row" id="preset-row">
               {% set preset_labels = {"low": "Low sensitivity", "balanced": "Balanced", "high": "High sensitivity"} %}
@@ -289,7 +362,7 @@
             {% if threshold_summary %}
             <p class="muted small" id="threshold-summary"><strong>Data-derived presets</strong> (out-of-fold hate-speech probabilities): {{ threshold_summary }}.</p>
             {% endif %}
-            <label class="range-label">Alert threshold: <strong id="threshold-display">{{ '%.2f'|format(presets['balanced']) }}</strong></label>
+            <label class="range-label" for="threshold-input">Alert threshold: <strong id="threshold-display">{{ '%.2f'|format(presets['balanced']) }}</strong></label>
             <input type="range" id="threshold-input" min="0.05" max="0.95" step="0.01" value="{{ '%.2f'|format(presets['balanced']) }}">
             <div class="form">
               <label class="checkbox"><input type="checkbox" id="setting-hate" checked> Monitor <strong>Hate speech</strong> (high severity)</label>
@@ -297,11 +370,15 @@
               <label class="checkbox"><input type="checkbox" id="setting-blur" checked> Blur flagged content until revealed</label>
               <label class="checkbox"><input type="checkbox" id="setting-sound" checked> Play alert sound on new flagged content</label>
             </div>
-            <button class="btn primary" id="save-settings-btn">Save settings</button>
-            <span id="settings-saved" class="saved-note hidden">✓ Saved</span>
+            <div class="row gap wrap form-actions">
+              <button class="btn primary" id="save-settings-btn">Save settings</button>
+              <span id="settings-saved" class="saved-note flash flash-success hidden"><svg class="octicon" aria-hidden="true"><use href="#i-check"></use></svg>Saved</span>
+            </div>
           </div>
-          <div class="card">
-            <h2>How preferences work</h2>
+        </div>
+        <div class="card">
+          <div class="card-head"><h2>How preferences work</h2></div>
+          <div class="card-body">
             <ul class="bullets">
               <li><strong>Threshold</strong> — the presets are computed from out-of-fold hate-speech probabilities (on the training split, never the test set), not hand-picked. High sensitivity (lower threshold) catches more hate speech at the cost of more false alarms; low sensitivity raises precision but misses more borderline cases.</li>
               <li><strong>Categories</strong> — turn off “Offensive language” if you only want to see hate speech alerts, or turn off both to use the analyser as a pure classifier without alerts.</li>
@@ -309,14 +386,17 @@
               <li><strong>Sound</strong> — plays a short tone when a new alert is raised (if your browser allows audio).</li>
               <li>Settings are stored in the local SQLite database and applied to every new analysis immediately.</li>
             </ul>
-            <div class="notice small-notice">
-              <strong>Privacy:</strong> everything runs locally on this computer. Texts you analyse are stored only in <code>app/data/app.db</code> for this prototype.
+            <div class="notice small-notice flash flash-accent">
+              <svg class="octicon" aria-hidden="true"><use href="#i-info"></use></svg>
+              <span><strong>Privacy:</strong> everything runs locally on this computer. Texts you analyse are stored only in <code>app/data/app.db</code> for this prototype.</span>
             </div>
           </div>
         </div>
-      </section>
-    </main>
-  </div>
+      </div>
+    </section>
+
+    <footer class="page-foot">CBSE AI Projects Cookbook · Project 4 · SDG 3</footer>
+  </main>
 
   <div id="toast-container" class="toast-container" aria-live="polite"></div>
   <script src="{{ url_for('static', filename='app.js') }}"></script>

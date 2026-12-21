@@ -1,5 +1,6 @@
 """Integration tests for the Flask prototype API using a temporary database."""
 
+import re
 import sys
 from pathlib import Path
 
@@ -32,6 +33,24 @@ def test_index_page_loads(client):
     # Sensitivity presets are rendered from the artifact's data-derived thresholds.
     assert b"Data-derived presets" in res.data
     assert b'data-preset="high"' in res.data
+
+
+def test_index_is_offline_and_has_theme_toggle(client):
+    """The re-skinned page must work fully offline and offer a theme toggle."""
+    html = client.get("/").data.decode()
+
+    assert 'id="theme-toggle"' in html
+    assert "safespeak-theme" in html  # persisted before first paint (inline <head> script)
+    assert '<meta name="color-scheme" content="light dark">' in html
+
+    # Every <link>/<script> reference must be local or a data: URI — no CDNs,
+    # no Google Fonts, no remote images, so the app renders with no internet.
+    refs = []
+    for tag in re.findall(r"<(?:link|script)\b[^>]*>", html):
+        refs.extend(re.findall(r'(?:href|src)="([^"]*)"', tag))
+    assert refs, "expected at least one <link>/<script> reference"
+    for ref in refs:
+        assert not ref.startswith(("http://", "https://", "//")), f"external asset: {ref}"
 
 
 def test_health_endpoint(client):

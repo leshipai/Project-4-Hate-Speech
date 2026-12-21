@@ -25,9 +25,94 @@ const ACTION_LABELS = {
   escalate: 'Escalate to moderator',
 };
 
-const ICON_LETTERS = {
-  book: '📘', cpu: '🤖', alert: '⚠️', shield: '🛡️', phone: '📞', heart: '💙',
+/* Inline SVG icons from the hidden sprite (Octicons, MIT licence). */
+function icon(name, cls = '') {
+  return `<svg class="octicon${cls ? ` ${cls}` : ''}" aria-hidden="true"><use href="#i-${name}"></use></svg>`;
+}
+
+/* Blankslate: icon above centred muted text. */
+function emptyHtml(message, iconName = 'inbox') {
+  return `<div class="empty">${icon(iconName)}<span>${esc(message)}</span></div>`;
+}
+
+/* Primer-style Label: text always present, colour never alone. */
+const TAG_ICONS = {
+  hate: 'alert', high: 'alert',
+  offensive: 'info', medium: 'info',
+  neither: 'check-circle',
+  'status-new': 'bell',
+  'status-acknowledged': 'eye',
+  'status-reviewed': 'check',
+  'status-dismissed': 'x',
 };
+
+function tagHtml(cls, text, iconName) {
+  const ic = iconName || TAG_ICONS[cls];
+  return `<span class="tag ${cls}">${ic ? icon(ic) : ''}${esc(text)}</span>`;
+}
+
+/* Resource-card icons (keys come from the API). */
+const RESOURCE_ICONS = {
+  book: 'book', cpu: 'cpu', alert: 'alert', shield: 'shield',
+  phone: 'device-mobile', heart: 'heart',
+};
+
+/* Theme: OS preference by default, explicit choice persisted in localStorage. */
+const THEME_KEY = 'safespeak-theme';
+
+function systemTheme() {
+  return window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+}
+
+function currentTheme() {
+  return document.documentElement.getAttribute('data-theme') || systemTheme();
+}
+
+function renderThemeToggle() {
+  const btn = $('theme-toggle');
+  if (!btn) return;
+  btn.innerHTML = icon(currentTheme() === 'dark' ? 'sun' : 'moon');
+}
+
+function initTheme() {
+  const btn = $('theme-toggle');
+  if (btn) {
+    btn.addEventListener('click', () => {
+      const next = currentTheme() === 'dark' ? 'light' : 'dark';
+      document.documentElement.setAttribute('data-theme', next);
+      try { window.localStorage.setItem(THEME_KEY, next); } catch (_) { /* storage blocked */ }
+      renderThemeToggle();
+    });
+    renderThemeToggle();
+  }
+  if (window.matchMedia) {
+    const mq = window.matchMedia('(prefers-color-scheme: dark)');
+    const onChange = () => {
+      try {
+        if (window.localStorage.getItem(THEME_KEY)) return; /* explicit choice wins */
+      } catch (_) { /* storage blocked */ }
+      renderThemeToggle();
+    };
+    if (mq.addEventListener) mq.addEventListener('change', onChange);
+  }
+}
+
+/* Reveal / hide blurred text (button follows the text element). */
+function wireRevealButtons(root) {
+  root.querySelectorAll('[data-reveal]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const textEl = btn.previousElementSibling;
+      if (!textEl) return;
+      textEl.classList.toggle('blurred-text');
+      const blurred = textEl.classList.contains('blurred-text');
+      btn.innerHTML = `${icon(blurred ? 'eye' : 'eye-closed')}<span>${blurred ? 'Reveal text' : 'Hide text'}</span>`;
+    });
+  });
+}
+
+function revealButtonHtml() {
+  return `<button class="btn tiny ghost reveal-btn" data-reveal>${icon('eye')}<span>Reveal text</span></button>`;
+}
 
 /* ------------------------------------------------------------------ */
 /* Utilities                                                           */
@@ -71,8 +156,9 @@ async function api(path, options = {}) {
 function toast(message, type = '') {
   const container = $('toast-container');
   const el = document.createElement('div');
-  el.className = `toast ${type}`;
-  el.textContent = message;
+  el.className = `toast ${type}`.trim();
+  const iconName = type === 'danger' ? 'alert' : type === 'warn' ? 'info' : 'check';
+  el.innerHTML = `${icon(iconName)}<span>${esc(message)}</span>`;
   container.appendChild(el);
   setTimeout(() => { el.remove(); }, 4500);
 }
@@ -215,7 +301,7 @@ async function refreshStats() {
 function renderRecent(items) {
   const container = $('recent-list');
   if (!items.length) {
-    container.innerHTML = '<div class="empty">No analyses yet. Try the analyser or start the live monitor.</div>';
+    container.innerHTML = emptyHtml('No analyses yet. Try the analyser or start the live monitor.', 'inbox');
     return;
   }
   container.innerHTML = items.map((r) => {
@@ -224,20 +310,14 @@ function renderRecent(items) {
     return `
       <div class="list-item ${r.flagged ? 'flagged-item' : ''}">
         <div class="list-item-top">
-          <span class="tag ${cls}">${esc(r.predicted_label)} · ${fmtPct(r.probabilities[r.predicted_label])}</span>
+          ${tagHtml(cls, `${r.predicted_label} · ${fmtPct(r.probabilities[r.predicted_label])}`)}
           <span class="list-meta">${esc(r.source.replace('_', ' '))} · ${fmtTime(r.created_at)}</span>
         </div>
         <div class="list-text ${blur ? 'blurred-text' : ''}">${esc(r.text)}</div>
-        ${blur ? '<button class="btn tiny ghost reveal-btn" data-reveal>Reveal text</button>' : ''}
+        ${blur ? revealButtonHtml() : ''}
       </div>`;
   }).join('');
-  container.querySelectorAll('[data-reveal]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const textEl = btn.previousElementSibling;
-      textEl.classList.toggle('blurred-text');
-      btn.textContent = textEl.classList.contains('blurred-text') ? 'Reveal text' : 'Hide text';
-    });
-  });
+  wireRevealButtons(container);
 }
 
 function renderProbabilityBars(probs) {
@@ -262,26 +342,28 @@ function renderAnalyzeResult(res) {
   container.classList.remove('hidden');
   const cls = labelClass(res.predicted_label);
   const bannerClass = res.flagged ? (res.severity === 'high' ? 'high' : 'medium') : 'none';
+  const bannerIcon = res.flagged ? (res.severity === 'high' ? 'alert' : 'info') : 'check-circle';
   const bannerText = res.flagged
-    ? `⚠ Flagged as ${res.categories_triggered.join(' + ')} — an alert was created and the item is in the Review Queue.`
-    : '✓ No alert raised with your current settings. This result is still logged.';
+    ? `Flagged as ${esc(res.categories_triggered.join(' + '))} — an alert was created and the item is in the Review Queue.`
+    : 'No alert raised with your current settings. This result is still logged.';
+  const predIcon = cls === 'hate' ? 'alert' : cls === 'offensive' ? 'info' : 'check-circle';
   const signals = res.signals && res.signals.length
     ? `<div class="signal-row"><span class="muted small">Decision-path words:</span>${res.signals.map((s) => `<span class="signal-chip">${esc(s)}</span>`).join('')}</div>`
     : '<div class="signal-row muted small">No specific tokens on the decision path (empty or very short text).</div>';
 
   container.innerHTML = `
     <div class="result-top">
-      <span class="pred-badge pred-${cls}">${esc(res.predicted_label)}</span>
+      <span class="pred-badge pred-${cls}">${icon(predIcon)}${esc(res.predicted_label)}</span>
       <span class="muted small">Confidence ${fmtPct(res.probabilities[res.predicted_label])} · threshold ${Number(state.settings.threshold).toFixed(2)}</span>
     </div>
-    <div class="flag-banner ${bannerClass}">${bannerText}</div>
+    <div class="flag-banner ${bannerClass}">${icon(bannerIcon)}<span>${bannerText}</span></div>
     ${renderProbabilityBars(res.probabilities)}
     ${signals}
     <div class="feedback-box" id="analyze-feedback">
       <div class="small"><strong>Was this prediction helpful?</strong> Your feedback is stored for evaluation.</div>
       <div class="fb-actions">
-        <button class="btn tiny" data-fb="correct">👍 Correct</button>
-        <button class="btn tiny" data-fb="incorrect">👎 Incorrect</button>
+        <button class="btn tiny" data-fb="correct">${icon('thumbsup')}<span>Correct</span></button>
+        <button class="btn tiny" data-fb="incorrect">${icon('thumbsdown')}<span>Incorrect</span></button>
       </div>
       <input type="text" class="fb-comment" id="analyze-feedback-comment" maxlength="500" placeholder="Optional comment (e.g., 'this is sarcasm')…">
     </div>`;
@@ -295,7 +377,7 @@ function renderAnalyzeResult(res) {
           method: 'POST',
           body: JSON.stringify({ analysis_id: res.analysis_id, verdict, comment }),
         });
-        $('analyze-feedback').innerHTML = `<div class="small">✓ Thanks! Feedback recorded as <strong>${verdict}</strong>.</div>`;
+        $('analyze-feedback').innerHTML = `<div class="small">${icon('check')}<span>Thanks! Feedback recorded as <strong>${esc(verdict)}</strong>.</span></div>`;
         toast('Feedback recorded — thank you!', 'ok');
         refreshStats();
       } catch (err) {
@@ -311,7 +393,7 @@ async function analyzeText() {
   const text = textarea.value.trim();
   errorBox.classList.add('hidden');
   if (!text) {
-    errorBox.textContent = 'Please enter some text to analyse.';
+    errorBox.innerHTML = `${icon('alert')}<span>Please enter some text to analyse.</span>`;
     errorBox.classList.remove('hidden');
     return;
   }
@@ -327,7 +409,7 @@ async function analyzeText() {
       beep();
     }
   } catch (err) {
-    errorBox.textContent = err.message;
+    errorBox.innerHTML = `${icon('alert')}<span>${esc(err.message)}</span>`;
     errorBox.classList.remove('hidden');
   } finally {
     btn.disabled = false;
@@ -377,22 +459,16 @@ function renderFeedItem(item, result, analysisId) {
         <div class="feed-author">${esc(item.author)} <span class="feed-handle">${esc(item.handle)}</span></div>
         <div class="feed-time">${esc(item.time)}</div>
       </div>
-      <div style="margin-left:auto;display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end">
-        <span class="tag ${cls}">${esc(result.predicted_label)} · ${fmtPct(conf)}</span>
-        ${result.flagged ? `<span class="tag ${result.severity}">${result.severity === 'high' ? 'HIGH ALERT' : 'FLAGGED'}</span>` : ''}
+      <div class="feed-tags">
+        ${tagHtml(cls, `${result.predicted_label} · ${fmtPct(conf)}`)}
+        ${result.flagged ? tagHtml(result.severity, result.severity === 'high' ? 'HIGH ALERT' : 'FLAGGED') : ''}
       </div>
     </div>
     <div class="feed-text ${blur ? 'blurred-text' : ''}">${esc(item.text)}</div>
-    ${blur ? '<button class="btn tiny ghost" data-reveal>Reveal text</button>' : ''}
+    ${blur ? revealButtonHtml() : ''}
     ${signals}`;
 
-  el.querySelectorAll('[data-reveal]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const textEl = el.querySelector('.feed-text');
-      textEl.classList.toggle('blurred-text');
-      btn.textContent = textEl.classList.contains('blurred-text') ? 'Reveal text' : 'Hide text';
-    });
-  });
+  wireRevealButtons(el);
 
   feed.prepend(el);
   while (feed.children.length > 30) feed.lastElementChild.remove();
@@ -421,7 +497,7 @@ async function monitorTick() {
     updateMonitorStats();
 
     if (result.flagged) {
-      toast(`🚨 ${result.categories_triggered[0]} detected in ${item.handle}'s post (${fmtPct(result.probabilities[result.categories_triggered[0]])})`, result.severity === 'high' ? 'danger' : 'warn');
+      toast(`${result.categories_triggered[0]} detected in ${item.handle}'s post (${fmtPct(result.probabilities[result.categories_triggered[0]])})`, result.severity === 'high' ? 'danger' : 'warn');
       beep();
       refreshAlerts();
     }
@@ -437,10 +513,10 @@ async function monitorTick() {
 function startMonitor() {
   if (state.streamRunning) return;
   state.streamRunning = true;
-  $('monitor-toggle-btn').textContent = '⏸ Pause monitoring';
+  $('monitor-toggle-btn').innerHTML = `${icon('pause')}<span>Pause monitoring</span>`;
   const indicator = $('live-indicator');
   indicator.classList.add('running');
-  indicator.innerHTML = '<span class="dot"></span> Monitoring live';
+  indicator.innerHTML = '<span class="dot"></span><span>Monitoring live</span>';
   monitorTick();
   state.streamTimer = setInterval(monitorTick, 3200);
 }
@@ -449,10 +525,10 @@ function stopMonitor() {
   state.streamRunning = false;
   if (state.streamTimer) clearInterval(state.streamTimer);
   state.streamTimer = null;
-  $('monitor-toggle-btn').textContent = '▶ Start monitoring';
+  $('monitor-toggle-btn').innerHTML = `${icon('play')}<span>Start monitoring</span>`;
   const indicator = $('live-indicator');
   indicator.classList.remove('running');
-  indicator.innerHTML = `<span class="dot"></span> ${state.monitorStats.processed ? 'Paused' : 'Idle'}`;
+  indicator.innerHTML = `<span class="dot"></span><span>${state.monitorStats.processed ? 'Paused' : 'Idle'}</span>`;
 }
 
 function resetMonitor() {
@@ -460,8 +536,8 @@ function resetMonitor() {
   state.streamIndex = 0;
   state.monitorStats = { processed: 0, flagged: 0, hate: 0, offensive: 0 };
   updateMonitorStats();
-  $('monitor-feed').innerHTML = '<div class="empty">Press “Start monitoring” to stream posts through the detector.</div>';
-  $('live-indicator').innerHTML = '<span class="dot"></span> Idle';
+  $('monitor-feed').innerHTML = emptyHtml('Press “Start monitoring” to stream posts through the detector.', 'pulse');
+  $('live-indicator').innerHTML = '<span class="dot"></span><span>Idle</span>';
 }
 
 function initMonitor() {
@@ -489,7 +565,7 @@ async function refreshAlerts() {
 function renderAlerts(alerts) {
   const container = $('alerts-list');
   if (!alerts.length) {
-    container.innerHTML = '<div class="empty">No alerts in this view.</div>';
+    container.innerHTML = emptyHtml('No alerts in this view.', 'bell-slash');
     return;
   }
   container.innerHTML = alerts.map((a) => {
@@ -507,15 +583,15 @@ function renderAlerts(alerts) {
       <div class="list-item alert-item ${a.severity === 'high' ? 'flagged-item' : 'medium-item'}">
         <div class="list-item-top">
           <div class="row gap wrap">
-            <span class="tag ${a.severity}">${esc(a.severity)}</span>
-            <span class="tag ${cls}">${esc(a.category)}</span>
-            <span class="tag status-${esc(a.status)}">${esc(a.status)}</span>
+            ${tagHtml(a.severity, a.severity)}
+            ${tagHtml(cls, a.category)}
+            ${tagHtml(`status-${esc(a.status)}`, a.status)}
           </div>
           <span class="list-meta">${fmtTime(a.created_at)}</span>
         </div>
         <div class="alert-msg">${esc(a.message)}</div>
-        <div class="list-text ${blur ? 'blurred-text' : ''}" style="margin-top:6px">${esc(a.text)}</div>
-        ${blur ? '<button class="btn tiny ghost" data-reveal>Reveal text</button>' : ''}
+        <div class="list-text ${blur ? 'blurred-text' : ''}">${esc(a.text)}</div>
+        ${blur ? revealButtonHtml() : ''}
         <div class="alert-actions">${actions.join('')}</div>
       </div>`;
   }).join('');
@@ -523,13 +599,7 @@ function renderAlerts(alerts) {
   container.querySelectorAll('[data-alert-action]').forEach((btn) => {
     btn.addEventListener('click', () => updateAlertStatus(Number(btn.dataset.id), btn.dataset.alertAction));
   });
-  container.querySelectorAll('[data-reveal]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const textEl = btn.previousElementSibling;
-      textEl.classList.toggle('blurred-text');
-      btn.textContent = textEl.classList.contains('blurred-text') ? 'Reveal text' : 'Hide text';
-    });
-  });
+  wireRevealButtons(container);
   container.querySelectorAll('[data-goto-review]').forEach((btn) => {
     btn.addEventListener('click', () => switchTab('reviews'));
   });
@@ -583,7 +653,7 @@ async function refreshReviews() {
 function renderReviewQueue(queue) {
   const container = $('review-queue');
   if (!queue.length) {
-    container.innerHTML = '<div class="empty">No flagged content yet. Flagged items will appear here for human review.</div>';
+    container.innerHTML = emptyHtml('No flagged content yet. Flagged items will appear here for human review.', 'inbox');
     return;
   }
   container.innerHTML = queue.map((item) => {
@@ -596,9 +666,11 @@ function renderReviewQueue(queue) {
         <div class="review-card reviewed">
           <div class="list-item-top">
             <div class="row gap wrap">
-              <span class="tag ${cls}">${esc(item.predicted_label)} · ${fmtPct(item.probabilities[item.predicted_label])}</span>
-              <span class="tag ${item.verdict === 'correct' ? 'status-reviewed' : 'status-new'}">${item.verdict === 'correct' ? 'AI was correct' : 'AI was incorrect'}</span>
-              <span class="tag status-acknowledged">${esc(ACTION_LABELS[item.action] || item.action)}</span>
+              ${tagHtml(cls, `${item.predicted_label} · ${fmtPct(item.probabilities[item.predicted_label])}`)}
+              ${tagHtml(item.verdict === 'correct' ? 'status-reviewed' : 'status-new',
+    item.verdict === 'correct' ? 'AI was correct' : 'AI was incorrect',
+    item.verdict === 'correct' ? 'thumbsup' : 'thumbsdown')}
+              ${tagHtml('status-acknowledged', ACTION_LABELS[item.action] || item.action, 'checklist')}
             </div>
             <span class="list-meta">${fmtTime(item.created_at)}</span>
           </div>
@@ -610,8 +682,8 @@ function renderReviewQueue(queue) {
       <div class="review-card" data-review-card="${item.analysis_id}">
         <div class="list-item-top">
           <div class="row gap wrap">
-            <span class="tag ${cls}">${esc(item.predicted_label)} · ${fmtPct(item.probabilities[item.predicted_label])}</span>
-            <span class="tag ${item.severity}">${esc(item.severity)} severity</span>
+            ${tagHtml(cls, `${item.predicted_label} · ${fmtPct(item.probabilities[item.predicted_label])}`)}
+            ${tagHtml(item.severity, `${item.severity} severity`)}
             <span class="list-meta">${esc(item.source.replace('_', ' '))}</span>
           </div>
           <span class="list-meta">${fmtTime(item.created_at)}</span>
@@ -661,15 +733,17 @@ function renderReviewQueue(queue) {
 function renderReviewHistory(history) {
   const container = $('review-history');
   if (!history.length) {
-    container.innerHTML = '<div class="empty">No decisions recorded yet.</div>';
+    container.innerHTML = emptyHtml('No decisions recorded yet.', 'checklist');
     return;
   }
   container.innerHTML = history.map((h) => `
     <div class="list-item">
       <div class="list-item-top">
         <div class="row gap wrap">
-          <span class="tag ${h.verdict === 'correct' ? 'status-reviewed' : 'status-new'}">${h.verdict === 'correct' ? 'Correct' : 'Incorrect'}</span>
-          <span class="tag status-acknowledged">${esc(ACTION_LABELS[h.action] || h.action)}</span>
+          ${tagHtml(h.verdict === 'correct' ? 'status-reviewed' : 'status-new',
+    h.verdict === 'correct' ? 'Correct' : 'Incorrect',
+    h.verdict === 'correct' ? 'thumbsup' : 'thumbsdown')}
+          ${tagHtml('status-acknowledged', ACTION_LABELS[h.action] || h.action, 'checklist')}
         </div>
         <span class="list-meta">${fmtTime(h.created_at)}</span>
       </div>
@@ -689,15 +763,17 @@ async function refreshFeedback() {
     $('fb-incorrect').textContent = data.incorrect;
     const container = $('feedback-list');
     if (!data.feedback.length) {
-      container.innerHTML = '<div class="empty">No feedback yet. Use the thumbs up/down after analysing a message.</div>';
+      container.innerHTML = emptyHtml('No feedback yet. Use the thumbs up/down after analysing a message.', 'comment');
       return;
     }
     container.innerHTML = data.feedback.map((f) => `
       <div class="list-item">
         <div class="list-item-top">
           <div class="row gap wrap">
-            <span class="tag ${f.verdict === 'correct' ? 'status-reviewed' : 'status-new'}">${f.verdict === 'correct' ? '👍 Correct' : '👎 Incorrect'}</span>
-            <span class="tag ${labelClass(f.predicted_label)}">${esc(f.predicted_label)}</span>
+            ${tagHtml(f.verdict === 'correct' ? 'status-reviewed' : 'status-new',
+    f.verdict === 'correct' ? 'Correct' : 'Incorrect',
+    f.verdict === 'correct' ? 'thumbsup' : 'thumbsdown')}
+            ${tagHtml(labelClass(f.predicted_label), f.predicted_label)}
           </div>
           <span class="list-meta">${fmtTime(f.created_at)}</span>
         </div>
@@ -717,7 +793,7 @@ async function refreshReports() {
     const data = await api('/api/reports');
     const container = $('reports-list');
     if (!data.reports.length) {
-      container.innerHTML = '<div class="empty">No reports created yet.</div>';
+      container.innerHTML = emptyHtml('No reports created yet.', 'report');
       return;
     }
     container.innerHTML = data.reports.map((r) => `
@@ -727,13 +803,13 @@ async function refreshReports() {
           <span class="list-meta">${fmtTime(r.created_at)}</span>
         </div>
         <div class="list-meta" style="margin-bottom:5px">
-          <span class="tag status-acknowledged">${esc(r.platform || 'N/A')}</span>
-          <span class="tag status-new">${esc(r.category || 'Hate speech')}</span>
+          ${tagHtml('status-acknowledged', r.platform || 'N/A', 'report')}
+          ${tagHtml('status-new', r.category || 'Hate speech', 'alert')}
         </div>
         ${r.description ? `<div class="small" style="margin-bottom:6px">${esc(r.description)}</div>` : ''}
         <div class="row gap wrap">
-          <a class="btn tiny ghost" href="/api/reports/${r.id}/export?format=md" download>⤓ Markdown</a>
-          <a class="btn tiny ghost" href="/api/reports/${r.id}/export?format=json" download>⤓ JSON</a>
+          <a class="btn tiny ghost" href="/api/reports/${r.id}/export?format=md" download>${icon('download')}<span>Markdown</span></a>
+          <a class="btn tiny ghost" href="/api/reports/${r.id}/export?format=json" download>${icon('download')}<span>JSON</span></a>
         </div>
       </div>`).join('');
   } catch (err) {
@@ -774,10 +850,10 @@ async function loadResources() {
     const data = await api('/api/resources');
     $('resources-grid').innerHTML = data.resources.map((r) => `
       <div class="resource-card">
-        <div class="resource-icon">${ICON_LETTERS[r.icon] || 'ℹ️'}</div>
+        <div class="resource-icon">${icon(RESOURCE_ICONS[r.icon] || 'info')}</div>
         <h3>${esc(r.title)}</h3>
         <p>${esc(r.body)}</p>
-        ${r.link ? `<a href="${esc(r.link)}" target="_blank" rel="noopener noreferrer">Learn more ↗</a>` : ''}
+        ${r.link ? `<a href="${esc(r.link)}" target="_blank" rel="noopener noreferrer">${icon('link-external')}<span>Learn more</span></a>` : ''}
       </div>`).join('');
   } catch (err) {
     console.error(err);
@@ -792,6 +868,7 @@ async function refreshAll() {
 }
 
 document.addEventListener('DOMContentLoaded', async () => {
+  initTheme();
   initNav();
   initAnalyzer();
   initMonitor();
